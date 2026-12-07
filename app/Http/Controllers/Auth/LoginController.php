@@ -95,20 +95,12 @@ class LoginController
         $request->session()->regenerate();
         $request->session()->put(['login.user_id' => $user->id, 'login.remember' => $request->boolean('remember')]);
         $request->session()->forget('login.amr'); // first factor = password
-        $app = $this->flowApp($request);
-
-        if (Claims::mfaRequired($user, $app)) {
-            if (! $user->hasSecondFactor()) {
-                return redirect()->route('login.mfa.setup');
-            }
-            if ($this->isTrustedDevice($request, $user)) {
-                return $this->completeLogin($request, $user, ['pwd'], true);
-            }
-
-            return redirect()->route('login.mfa');
+        if ($user->must_change_password) {
+            // An admin set a temporary password: choose your own before going anywhere (SPEC-signup.md).
+            return redirect()->route('login.new-password');
         }
 
-        return $this->completeLogin($request, $user, ['pwd'], false);
+        return $this->afterPassword($request, $user);
     }
 
     /**

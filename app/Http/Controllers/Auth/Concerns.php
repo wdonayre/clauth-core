@@ -95,9 +95,33 @@ trait Concerns
         return $d && $d->trusted_until && $d->trusted_until->isFuture() && ! $user->isAdmin();
     }
 
+    /** The password was right (and changed if it had to be): 2-step if needed, else finish signing in. */
+    protected function afterPassword(Request $request, User $user)
+    {
+        $app = $this->flowApp($request);
+        if (\App\Services\Claims::mfaRequired($user, $app)) {
+            if (! $user->hasSecondFactor()) {
+                return redirect()->route('login.mfa.setup');
+            }
+            if ($this->isTrustedDevice($request, $user)) {
+                return $this->completeLogin($request, $user, ['pwd'], true);
+            }
+
+            return redirect()->route('login.mfa');
+        }
+
+        return $this->completeLogin($request, $user, ['pwd'], false);
+    }
+
     /** Sign the user in for real. $mfa = second factor verified (or trusted device). */
     protected function completeLogin(Request $request, User $user, array $amr, bool $mfa, bool $trustDevice = false)
     {
+        if ($user->must_change_password) {
+            // Whatever way they got here (2-step page, a sign-in button), a temporary password is replaced first.
+            $request->session()->put('login.user_id', $user->id);
+
+            return redirect()->route('login.new-password');
+        }
         $remember = (bool) $request->session()->pull('login.remember', false);
         $intended = $request->session()->get('url.intended');
         $clientId = $request->session()->get('login.client_id');

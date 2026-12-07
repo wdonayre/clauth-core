@@ -87,7 +87,7 @@ class AccountController
         if (! Hash::check($request->input('current_password'), (string) $user->password)) {
             return back()->withInput($request->only('_dlg'))->withErrors(['current_password' => 'Your current password isn’t right.']);
         }
-        $user->forceFill(['password' => $request->input('password')])->save();
+        $user->forceFill(['password' => $request->input('password'), 'must_change_password' => false])->save();
         Sessions::revokeAll($user, $request->session()->getId());
         Audit::log('security.password_changed', 'security', $user, actorType: 'user');
 

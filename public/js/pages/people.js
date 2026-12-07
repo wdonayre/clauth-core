@@ -176,3 +176,18 @@
     if (e.key === 'Escape') document.querySelectorAll('details.menu-d[open]').forEach((d) => { d.removeAttribute('open'); d.querySelector('summary').focus(); });
   });
 })();
+
+// Person page › Set temporary password: Generate fills a readable random password; the confirmation copies it.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-gen-password]');
+  if (!b) return;
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const a = new Uint32Array(16);
+  crypto.getRandomValues(a);
+  const input = document.querySelector(b.dataset.genPassword);
+  input.value = Array.from(a, (n) => abc[n % abc.length]).join('').replace(/(.{4})(?=.)/g, '$1-');
+  input.select();
+});
+document.getElementById('temp-pw')?.addEventListener('submit', () => {
+  document.getElementById('temp-pw-conf').value = document.getElementById('temp-pw-in').value;
+});

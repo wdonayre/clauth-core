@@ -320,6 +320,7 @@ class UserController
             'isSelf' => $user->id === $me->id,
             'canTouch' => ! ($user->isOwner() && ! $me->isOwner()),
             'mfaRequired' => ! $user->hasSecondFactor() && ! $user->mfa_exempt && $user->status !== 'invited' && Claims::policyRequiresMfa($user),
+            'tempBlock' => $user->status === 'disabled' ? 'Turn the account back on first.' : $this->tempPasswordBlock($user),
         ];
 
         return view('admin.users.show', $data + match ($tab) {
@@ -706,6 +707,64 @@ class UserController
     }
 
     /** Revokes the person's latest invite (in an organization this admin runs) and sends a fresh link. Null when there is none. */
+    /**
+     * Set a temporary password (someone can't get the invite or reset email). The person must choose their own at
+     * their next sign-in; they are signed out everywhere and emailed. Clauth owners: anyone but admins. Organization
+     * owners/admins: only people who belong to their organizations alone (one Clauth account spans organizations).
+     */
+    public function tempPassword(Request $request, string $id)
+    {
+        $user = $this->visibleUser($id);
+        if ($block = $this->tempPasswordBlock($user)) {
+            return back()->withErrors(['temp_password' => $block]);
+        }
+        $data = $request->validate(['password' => \App\Services\Passwords::rules()], [], ['password' => 'temporary password']);
+        $invite = $user->status === 'invited' ? $this->pendingInvite($user) : null;
+        $user->forceFill(['password' => $data['password'], 'must_change_password' => true, 'failed_logins' => 0, 'locked_until' => null,
+            'status' => $user->status === 'disabled' ? 'disabled' : 'active'])->save();
+        if ($invite) {
+            Invites::apply($invite, $user);   // they join the organization with the invite's roles
+        }
+        Sessions::revokeAll($user);
+        Audit::log('security.temp_password_set', 'security', $user, after: ['invite' => $invite?->id]);
+        rescue(fn () => \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\TempPasswordMail($user, $request->user())), report: true);
+
+        return back()->with('status', "Temporary password set for {$user->name}. Give it to them yourself; they choose their own password when they sign in.");
+    }
+
+    /** Why the signed-in admin can't set a temporary password for $user, or null when they can. */
+    public function tempPasswordBlock(User $user): ?string
+    {
+        $me = auth()->user();
+        if ($user->id === $me->id) {
+            return 'Change your own password in My account.';
+        }
+        if ($user->isAdmin() || $user->isOwner()) {
+            return 'Admins set their own password. Send a password reset instead.';
+        }
+        $invite = $user->status === 'invited' ? $this->pendingInvite($user) : null;
+        if ($invite && ($invite->clauth_role || $invite->is_org_admin || in_array($invite->org_role, ['owner', 'admin', 'developer'], true))) {
+            return 'This invite makes them an admin. Admins set their own password from the invite email.';
+        }
+        if ($user->status === 'invited' && ! $invite) {
+            return 'Their invite has expired. Resend the invite first.';
+        }
+        if (! $me->isOwner()) {
+            $theirs = $user->organizations()->pluck('organizations.id')->merge($invite ? [$invite->organization_id] : [])->filter()->unique();
+            if ($theirs->isEmpty() || $theirs->diff($me->adminOrgIds())->isNotEmpty()) {
+                return 'They also belong to another organization, so only a Clauth owner can set their password.';
+            }
+        }
+
+        return null;
+    }
+
+    private function pendingInvite(User $user): ?Invite
+    {
+        return Invite::where('email', $user->email)->whereNull('accepted_at')->whereNull('revoked_at')
+            ->where('expires_at', '>', now())->latest('id')->first();
+    }
+
     private function resendInvite(User $user): ?array
     {
         $last = Invite::where('email', $user->email)

@@ -28,6 +28,7 @@ class User extends Authenticatable
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'mfa_exempt' => 'boolean',
+            'must_change_password' => 'boolean',
             'phone_verified_at' => 'datetime',
             'sms_two_step' => 'boolean',
         ];

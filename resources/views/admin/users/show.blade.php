@@ -23,6 +23,7 @@
     @if($user->status === 'invited')<form method="post" action="{{ route('admin.users.action', [$user->id, 'reinvite']) }}">@csrf<button class="btn" type="submit">Resend invite</button></form>@endif
     @if($user->isLocked() && $canTouch)<form method="post" action="{{ route('admin.users.action', [$user->id, 'unlock']) }}">@csrf<button class="btn" type="submit">Unlock</button></form>@endif
     @if($user->status === 'active')<form method="post" action="{{ route('admin.users.action', [$user->id, 'reset-password']) }}">@csrf<button class="btn" type="submit">Send password reset</button></form>@endif
+    @if(! $tempBlock)<button class="btn" type="button" data-open-dialog="#temp-pw">Set temporary password</button>@endif
     @if($canTouch)
     <details class="menu-d pp-right">
       <summary class="btn icon" aria-label="More actions">@include('partials.icon', ['i' => 'more', 'iconSize' => 18])</summary>
@@ -69,5 +70,27 @@
 </nav>
 
 @include('admin.users.tabs.'.$tab)
+@if(! $tempBlock)
+<dialog class="dlg" id="temp-pw" aria-labelledby="temp-pw-h" @if($errors->has('password') || $errors->has('temp_password')) data-open-on-load @endif>
+  <form method="post" action="{{ route('admin.users.temp-password', $user->id) }}" autocomplete="off">@csrf
+    <div class="dlg-h"><h2 id="temp-pw-h">Set a temporary password</h2><p>For when {{ $user->name }} can’t get the {{ $user->status === 'invited' ? 'invite' : 'reset' }} email. Give it to them yourself — in person or by phone, not by email.</p></div>
+    <div class="dlg-b">
+      @error('temp_password')<div class="flash bad">{{ $message }}</div>@enderror
+      <label class="f"><span>Temporary password</span>
+        <span style="display:flex;gap:8px"><input class="in mono" id="temp-pw-in" name="password" type="text" minlength="{{ \App\Services\Settings::get('password_min_length') }}" required autocomplete="new-password" spellcheck="false">
+        <button class="btn" type="button" data-gen-password="#temp-pw-in">Generate</button></span>
+        @error('password')<span class="err">{{ $message }}</span>@enderror</label>
+      <input type="hidden" name="password_confirmation" id="temp-pw-conf">
+      <ul class="small muted" style="margin:0;padding-left:18px">
+        <li>They must choose their own password the first time they sign in with it.</li>
+        <li>They’re signed out everywhere and get an email saying an admin set it (without the password).</li>
+        @if($user->status === 'invited')<li>Their invite is completed: they join with the roles it gives.</li>@endif
+        <li>It isn’t shown again after you save.</li>
+      </ul>
+    </div>
+    <div class="dlg-f"><button class="btn" type="button" data-close-dialog>Cancel</button><button class="btn pri" type="submit">Set password</button></div>
+  </form>
+</dialog>
+@endif
 @endsection
 @push('end')<script src="/js/pages/people.js?v={{ filemtime(public_path('js/pages/people.js')) }}" defer></script>@endpush

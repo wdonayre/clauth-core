@@ -70,6 +70,8 @@ Route::get('/login/{provider}/callback', [SocialController::class, 'callback'])-
 Route::get('/login/locked', [LoginController::class, 'locked'])->name('login.locked');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
+Route::get('/login/new-password', [Auth\NewPasswordController::class, 'show'])->name('login.new-password');
+Route::post('/login/new-password', [Auth\NewPasswordController::class, 'store'])->middleware('throttle:10,1');
 Route::get('/login/2fa', [TwoFactorController::class, 'challenge'])->name('login.mfa');
 Route::post('/login/2fa/sms', [TwoFactorController::class, 'sendSms'])->middleware('throttle:mfa')->name('login.mfa.sms');
 Route::get('/login/2fa/sms-setup', [TwoFactorController::class, 'smsSetup'])->name('login.mfa.sms-setup');
@@ -176,6 +178,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::delete('/users/{id}/sessions/{kind}/{session}', [Admin\UserController::class, 'revokeSession'])->whereIn('kind', ['web', 'app'])->name('users.sessions.revoke');
         Route::delete('/users/{id}/links/{provider}', [Admin\UserController::class, 'unlink'])->name('users.links.destroy');
         Route::delete('/users/{id}', [Admin\UserController::class, 'destroy'])->name('users.destroy');
+        Route::post('/users/{id}/temp-password', [Admin\UserController::class, 'tempPassword'])->middleware('throttle:10,10')->name('users.temp-password');
         Route::post('/users/{id}/{action}', [Admin\UserController::class, 'action'])->name('users.action');
 
         Route::get('/orgs', [Admin\OrgController::class, 'index'])->name('orgs.index');

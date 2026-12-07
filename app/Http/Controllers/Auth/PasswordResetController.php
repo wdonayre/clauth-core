@@ -40,7 +40,7 @@ class PasswordResetController
         $status = Password::broker()->reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user, string $password) {
-                $user->forceFill(['password' => $password, 'failed_logins' => 0, 'locked_until' => null])->save();
+                $user->forceFill(['password' => $password, 'must_change_password' => false, 'failed_logins' => 0, 'locked_until' => null])->save();
                 Sessions::revokeAll($user);
                 Audit::log('security.password_reset', 'security', $user, actorId: $user->id, actorType: 'user');
             }
