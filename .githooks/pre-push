@@ -1,0 +1,25 @@
+#!/bin/sh
+# Push guard: every commit being pushed must be authored and committed by wdonayre
+# (noreply email) and its message must pass .githooks/blocked.sh.
+# Old history is not checked: only commits the remote does not have yet.
+root="$(git rev-parse --show-toplevel)"
+. "$root/.githooks/blocked.sh"
+
+zero=0000000000000000000000000000000000000000
+remote="$1"
+status=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" = "$zero" ]; then
+    # New branch: only commits no remote branch has yet.
+    commits="$(git rev-list "$local_sha" --not --remotes="$remote")"
+  else
+    commits="$(git rev-list "$remote_sha..$local_sha")"
+  fi
+  [ -z "$commits" ] && continue
+  sh "$root/scripts/check-authors.sh" --list $commits || status=1
+done
+
+[ $status -ne 0 ] && echo "pre-push: refused. Fix the commits above (git commit --amend / rebase) and push again." >&2
+exit $status

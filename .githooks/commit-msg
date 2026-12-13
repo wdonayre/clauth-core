@@ -1,0 +1,14 @@
+#!/bin/sh
+# Attribution guard: see .githooks/blocked.sh for what is refused.
+. "$(git rev-parse --show-toplevel)/.githooks/blocked.sh"
+
+# Ignore comment lines git strips anyway.
+tmp="$(mktemp)"; grep -v '^#' "$1" > "$tmp"
+if why="$(msg_blocked "$tmp")"; then
+  rm -f "$tmp"
+  echo "commit-msg: the message contains $why." >&2
+  echo "Remove it; this repo only carries wdonayre's own commits." >&2
+  exit 1
+fi
+rm -f "$tmp"
+exit 0

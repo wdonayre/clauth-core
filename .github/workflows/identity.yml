@@ -1,0 +1,33 @@
+# Checks that every new commit is wdonayre's own: author and committer name AND
+# email, and no AI attribution in messages. Old history is not checked.
+name: Identity
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  authors:
+    name: Commits are by wdonayre only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Check new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            range="$BASE..$HEAD_SHA"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$HEAD_SHA"
+          else
+            # New branch (or force push over unknown history): commits not on the default branch.
+            range="origin/$DEFAULT..$HEAD_SHA"
+          fi
+          echo "Checking $range"
+          sh scripts/check-authors.sh "$range"
