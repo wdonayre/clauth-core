@@ -56,7 +56,7 @@
   @elseif($hasPanel)
     <aside class="clauth-panel" aria-label="{{ $brand['name'] }}"@if(! empty($own['panel'])) style="background:{{ $own['panel'] }}"@endif>
       @if($branded)
-        <div class="mark">@if($brand['logo'])<img src="{{ $brand['logo'] }}" alt="" width="30" height="30" style="border-radius:8px;background:#fff">@else<span class="app-ico" style="background:{{ $brand['color'] ?: '#22D3EE' }}" aria-hidden="true">{{ mb_strtoupper(mb_substr($brand['name'], 0, 1)) }}</span>@endif<b>{{ $own !== null ? $brand['name'] : $brand['account'] }}</b></div>
+        <div class="mark">@if($brand['logo'])<img src="{{ $brand['logo'] }}" alt="" width="30" height="30" style="border-radius:8px{{ $own === null ? ';background:#fff' : '' }}">@else<span class="app-ico" style="background:{{ $brand['color'] ?: '#22D3EE' }}" aria-hidden="true">{{ mb_strtoupper(mb_substr($brand['name'], 0, 1)) }}</span>@endif<b>{{ $own !== null ? $brand['name'] : $brand['account'] }}</b></div>
         <div>
           @if($own !== null)
           <h2>{{ ($own['heading'] ?? null) ?: __('Sign in to :app', ['app' => $brand['name']]) }}</h2>
