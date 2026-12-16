@@ -185,11 +185,12 @@ class OrgsController
 
         return ['allowed' => $o->branding_allowed ?? 'clauth', 'mode' => $o->branding_mode ?? 'clauth', 'effective_on_own_domain' => $b['level'],
             'effective_on_main_address' => \App\Services\Brand::level($o, false), 'account_name' => $b['level'] === 'clauth' ? null : $b['account'],
-            'account_name_set' => $o->account_name, 'color' => $o->brand_color, 'logo' => \App\Services\Brand::logoIsPublic($o) ? \App\Services\Brand::logoUrl($o) : null,
+            'account_name_set' => $o->account_name,
+            'signin_text' => $o->signin_text, 'signin_button' => \App\Services\Brand::button($b), 'color' => $o->brand_color, 'logo' => \App\Services\Brand::logoIsPublic($o) ? \App\Services\Brand::logoUrl($o) : null,
             'support_email' => $o->support_email, 'privacy_url' => $o->privacy_url, 'terms_url' => $o->terms_url];
     }
 
-    /** PATCH /orgs/{org}/branding — {mode, account_name, color, support_email, privacy_url, terms_url}; `allowed` for platform clients only. */
+    /** PATCH /orgs/{org}/branding — {mode, account_name, signin_text, color, support_email, privacy_url, terms_url}; `allowed` for platform clients only. */
     public function patchBranding(Request $request, string $org)
     {
         $o = $this->api()->org($org);

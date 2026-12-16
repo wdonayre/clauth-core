@@ -137,7 +137,7 @@ export function createClauth(config) {
 
     /**
      * How this app names its sign-in (branded accounts): { level, account_name, button, logo, color, login_url, account_url, … }.
-     * Use `button` as the sign-in button's text ("Continue with CakesbyGrace Account"). Cached for the page's life.
+     * Use `button` as the sign-in button's text ("Log in with CakesbyGrace"). Cached for the page's life.
      */
     async brand() {
       if (!brandCache) {

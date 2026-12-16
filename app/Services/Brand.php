@@ -19,6 +19,7 @@ class Brand
     public const SETTINGS = [
         'branding_mode' => 'sometimes|in:clauth,cobrand,whitelabel',
         'account_name' => 'nullable|string|max:60',
+        'signin_text' => 'nullable|string|max:40',
         'brand_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
         'support_email' => 'nullable|email|max:190',
         'privacy_url' => 'nullable|url:https|max:300',
@@ -121,7 +122,14 @@ class Brand
 
         return $b + ['login_url' => $domain ? $base : null,
             'account_url' => $base.'/account',
-            'button' => $b['level'] === 'clauth' ? __('Sign in with Clauth') : __('Continue with :account', ['account' => $b['account']])];
+            'button' => self::button($b)];
+    }
+
+    /** Text for an app's sign-in button: the organization's own wording, else "Log in with :org". */
+    public static function button(array $brand): string
+    {
+        return $brand['level'] === 'clauth' ? __('Sign in with Clauth')
+            : ($brand['org']->signin_text ?: __('Log in with :org', ['org' => $brand['name']]));
     }
 
     /** What apps may show publicly: no models, no internal fields. */

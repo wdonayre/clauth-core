@@ -64,6 +64,7 @@
         </fieldset>
         <div class="frow">
           <label class="f"><span>Account name <span class="hint">— what people call their login</span></span><input class="in" name="account_name" maxlength="60" value="{{ old('account_name', $org->account_name) }}" placeholder="{{ $org->name }} Account">@error('account_name')<span class="err">{{ $message }}</span>@enderror</label>
+          <label class="f"><span>Sign-in button text <span class="hint">— on the login page of {{ $org->name }}’s apps</span></span><input class="in" name="signin_text" maxlength="40" value="{{ old('signin_text', $org->signin_text) }}" placeholder="Log in with {{ $org->name }}">@error('signin_text')<span class="err">{{ $message }}</span>@enderror</label>
           <label class="f"><span>Color</span><input class="in mono" name="brand_color" value="{{ old('brand_color', $org->brand_color) }}" placeholder="#0E7490" pattern="#[0-9A-Fa-f]{6}">@error('brand_color')<span class="err">{{ $message }}</span>@enderror</label>
           <label class="f"><span>Support email</span><input class="in" type="email" name="support_email" maxlength="190" value="{{ old('support_email', $org->support_email) }}" placeholder="help@{{ parse_url($org->website ?? '', PHP_URL_HOST) ?: 'example.com' }}">@error('support_email')<span class="err">{{ $message }}</span>@enderror</label>
         </div>
@@ -71,7 +72,7 @@
           <label class="f"><span>Privacy policy <span class="hint">— white-label only</span></span><input class="in" type="url" name="privacy_url" maxlength="300" value="{{ old('privacy_url', $org->privacy_url) }}" placeholder="https://">@error('privacy_url')<span class="err">{{ $message }}</span>@enderror</label>
           <label class="f"><span>Terms <span class="hint">— white-label only</span></span><input class="in" type="url" name="terms_url" maxlength="300" value="{{ old('terms_url', $org->terms_url) }}" placeholder="https://">@error('terms_url')<span class="err">{{ $message }}</span>@enderror</label>
         </div>
-        <p class="small muted" style="margin:0">The logo above is used. Right now people see: <b>{{ $brandNow['account'] }}</b>@if($brandNow['level'] === 'whitelabel') (no Clauth) @elseif($brandNow['level'] === 'cobrand') · Secured by Clauth @endif.</p>
+        <p class="small muted" style="margin:0">The logo above is used. Right now people see: <b>{{ $brandNow['account'] }}</b>@if($brandNow['level'] === 'whitelabel') (no Clauth) @elseif($brandNow['level'] === 'cobrand') · Secured by Clauth @endif. Sign-in button: <b>{{ \App\Services\Brand::button($brandNow) }}</b>. Apps pick up a change within about 10 minutes.</p>
       </div>
       <div class="card-f"><button class="btn pri">Save branding</button></div>
     </form>

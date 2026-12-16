@@ -28,8 +28,8 @@ export const SignedIn = ({ children }) => (useClauth().isSignedIn ? children : n
 export const SignedOut = ({ children }) => (useClauth().isSignedIn ? null : children);
 
 /**
- * A button that starts sign-in. Without children it says what Clauth tells it for this app ("Continue with CakesbyGrace
- * Account", or "Sign in with Clauth"). Extra props go to the <button>.
+ * A button that starts sign-in. Without children it says what Clauth tells it for this app ("Log in with
+ * CakesbyGrace", or "Sign in with Clauth"). Extra props go to the <button>.
  */
 export function SignInButton({ children, returnTo, loginHint, ...rest }) {
   const { signIn, clauth } = useClauth();

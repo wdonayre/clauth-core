@@ -58,7 +58,7 @@ class BrandingB23Test extends ClauthTestCase
         $this->cbg->update(['branding_allowed' => 'whitelabel', 'branding_mode' => 'whitelabel']);
         // No own domain yet: co-branded on the main address.
         $this->getJson('/api/v1/brand?client_id='.$this->client->id)->assertOk()->assertJsonPath('level', 'cobrand')
-            ->assertJsonPath('button', 'Continue with CakesbyGrace Account')->assertJsonPath('login_url', null);
+            ->assertJsonPath('button', 'Log in with CakesbyGrace')->assertJsonPath('login_url', null);
         $this->domain();
         $this->getJson('/api/v1/brand?app=xpenses')->assertJsonPath('level', 'whitelabel')->assertJsonPath('login_url', self::D)
             ->assertJsonPath('account_url', self::D.'/account')->assertJsonPath('secured_by_clauth', false);

@@ -77,6 +77,39 @@ class BrandingB1Test extends ClauthTestCase
         $this->assertSame('clauth', $this->cbg->fresh()->branding_mode);
     }
 
+    public function test_sign_in_button_text_is_set_by_org_admins_and_clauth_owners_only(): void
+    {
+        $url = "/admin/orgs/{$this->cbg->id}/branding";
+        $button = fn () => $this->getJson('/api/v1/brand?app=xpenses')->json('button');
+        $make = function (string $mail, ?string $role, $org) {
+            $u = $this->makeUser($mail);
+            $u->organizations()->attach($org->id, ['role' => $role, 'joined_at' => now()]);
+
+            return $u;
+        };
+        $admin = $make('chef@cakesbygrace.ph', 'admin', $this->cbg);
+
+        // Not allowed to brand yet: the text is kept but apps still say Clauth.
+        $this->as($admin)->put($url, ['branding_mode' => 'clauth', 'signin_text' => 'Login with CakesbyGrace'])->assertSessionHasNoErrors();
+        $this->assertSame('Sign in with Clauth', $button());
+
+        $this->cbg->update(['branding_allowed' => 'cobrand', 'branding_mode' => 'cobrand']);
+        $this->assertSame('Login with CakesbyGrace', $button());
+        $this->as($admin)->get("/admin/orgs/{$this->cbg->id}/settings")->assertOk()->assertSee('Sign-in button text')->assertSee('value="Login with CakesbyGrace"', false);
+        $this->as($admin)->put($url, ['branding_mode' => 'cobrand', 'signin_text' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('Log in with CakesbyGrace', $button());
+        $this->as($admin)->put($url, ['signin_text' => str_repeat('x', 41)])->assertSessionHasErrors('signin_text');
+        $this->as($this->owner)->put($url, ['signin_text' => 'Enter with CbG'])->assertSessionHasNoErrors();
+        $this->assertSame('Enter with CbG', $button());
+
+        // Members and developers of the organization, and admins of another one, can neither see nor change it.
+        foreach ([$make('m@cakesbygrace.ph', 'member', $this->cbg), $make('d@cakesbygrace.ph', 'developer', $this->cbg), $make('x@alab.ph', 'admin', $this->alab)] as $other) {
+            $this->assertNotSame(200, $this->as($other)->get("/admin/orgs/{$this->cbg->id}/settings")->getStatusCode(), $other->email);
+            $this->as($other)->put($url, ['signin_text' => 'Hacked']);
+        }
+        $this->assertSame('Enter with CbG', $button());
+    }
+
     public function test_white_label_only_on_own_domain(): void
     {
         $this->cbg->update(['branding_allowed' => 'whitelabel', 'branding_mode' => 'whitelabel', 'account_name' => 'CbG Account', 'privacy_url' => 'https://cakesbygrace.ph/privacy']);
