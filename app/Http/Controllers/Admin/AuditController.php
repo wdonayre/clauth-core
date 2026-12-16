@@ -227,7 +227,7 @@ class AuditController
             'scim.user_provisioned' => ["$actor added $subj from the company directory".$inOrg, null],
             'scim.user_removed' => ["$actor removed $subj through the company directory".$inOrg, null],
             'consent.granted' => ["$who let $app use their details", null],
-            'consent.revoked' => ["$who took back $app’s access to their details", null],
+            'consent.revoked' => ["$who took back {$app}’s access to their details", null],
             'app.registered' => ["$actor registered $app", isset($a['type']) ? e(Str::headline((string) $a['type'])).' app' : null],
             'app.updated' => match (true) {
                 ! empty($a['deleted']) => ["$actor deleted $app", null],
@@ -243,7 +243,7 @@ class AuditController
                 default => ["$actor changed a role in $app", self::fields($a)],
             },
             'app.manifest_synced' => ["$app updated its permissions", self::manifest($a)],
-            'app.branding_changed' => ["$actor changed $app’s sign-in page", self::fields($a)],
+            'app.branding_changed' => ["$actor changed {$app}’s sign-in page", self::fields($a)],
             'app.release_note' => [isset($b['title']) && ! isset($a['title']) ? "$actor removed a release note from $app" : (! empty($a['edited']) ? "$actor edited a release note for $app" : "$actor posted a release note for $app"),
                 isset($a['title']) || isset($b['title']) ? '“'.e($a['title'] ?? $b['title']).'”' : null],
             'app.connected' => ["$app is connected — first sign-in through Clauth", null],

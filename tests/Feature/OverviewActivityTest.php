@@ -74,6 +74,16 @@ class OverviewActivityTest extends ClauthTestCase
         $this->assertStringContainsString('Ana Cruz gave Maria Santos the Finance role in Xpenses', $csv);
     }
 
+    /** "$app’s" reads the curly apostrophe as part of the variable name: the overview and Activity answered 500. */
+    public function test_app_names_followed_by_an_apostrophe_do_not_break_the_overview(): void
+    {
+        $this->event('app.branding_changed', 'app', ['accent' => '#0E7490'], null, $this->owner->id);
+        $this->event('consent.revoked', 'user', null, null, $this->maria->id);
+        $this->as($this->owner)->get('/admin')->assertOk()->assertSee('’s sign-in page');
+        $this->as($this->owner)->get('/admin/audit')->assertOk()
+            ->assertSee('’s sign-in page')->assertSee('’s access to their details');
+    }
+
     public function test_outside_admin_sees_none_of_this(): void
     {
         $other = Organization::create(['slug' => 'other-co', 'name' => 'Other Co', 'verified_at' => now(), 'terms_version' => config('clauth.terms_version')]);
