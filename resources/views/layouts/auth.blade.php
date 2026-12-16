@@ -2,8 +2,6 @@
   $t = $theme ?? \App\Services\Theme::for(null);
   $tApp = $t['app'] ?? null;
   $isSplit = ($t['layout'] ?? 'center') === 'split';
-  // The Clauth brand panel (redesign "Sign in" board) shows on pages that ask for it, in the default Clauth look only.
-  $hasPanel = ! $isSplit && ($t['style'] ?? '') === 'classic' && $__env->hasSection('panel');
   // On a shared custom domain with no app in the flow, the page is the domain's (its brand name), not its first app's.
   $flowApp = isset($app) && $app instanceof \App\Models\Application ? $app : null;
   $brandName = (! $flowApp && ! empty($t['brand'])) ? $t['brand'] : ($tApp?->name ?? ($t['brand'] ?? null));
@@ -16,6 +14,9 @@
   $brand ??= \App\Services\Brand::current($flowApp);
   $branded = $brand['level'] !== 'clauth';
   $white = $brand['level'] === 'whitelabel';
+  $own = $brand['app'] ?? null; // the address carries its app's own brand: its panel colour and words
+  // The brand panel (redesign "Sign in" board) shows on pages that ask for it, in the default Clauth look or an app's own brand.
+  $hasPanel = ! $isSplit && (($t['style'] ?? '') === 'classic' || $own !== null) && $__env->hasSection('panel');
 @endphp
 <!doctype html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -36,7 +37,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="{{ $t['vars']['bg'] ?? '#F7F8FA' }}">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="{{ $t['dark_vars']['bg'] ?? '#0F0F12' }}">
 @else
-<meta name="theme-color" content="{{ $hasPanel ? '#0B0D12' : ($t['vars']['bg'] ?? '#F7F8FA') }}">
+<meta name="theme-color" content="{{ $hasPanel ? (($own['panel'] ?? null) ?: '#0B0D12') : ($t['vars']['bg'] ?? '#F7F8FA') }}">
 @endif
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,12 +54,17 @@
   @if($isSplit)
     <aside class="split-side" aria-hidden="true"><div><b>{{ $tApp?->name ?? ($t['brand'] ?? __('Sign in')) }}</b>@if(! empty($t['tagline']))<p>{{ $t['tagline'] }}</p>@endif</div></aside>
   @elseif($hasPanel)
-    <aside class="clauth-panel" aria-label="{{ $brand['name'] }}">
+    <aside class="clauth-panel" aria-label="{{ $brand['name'] }}"@if(! empty($own['panel'])) style="background:{{ $own['panel'] }}"@endif>
       @if($branded)
-        <div class="mark">@if($brand['logo'])<img src="{{ $brand['logo'] }}" alt="" width="30" height="30" style="border-radius:8px;background:#fff">@else<span class="app-ico" style="background:{{ $brand['color'] ?: '#22D3EE' }}" aria-hidden="true">{{ mb_strtoupper(mb_substr($brand['name'], 0, 1)) }}</span>@endif<b>{{ $brand['account'] }}</b></div>
+        <div class="mark">@if($brand['logo'])<img src="{{ $brand['logo'] }}" alt="" width="30" height="30" style="border-radius:8px;background:#fff">@else<span class="app-ico" style="background:{{ $brand['color'] ?: '#22D3EE' }}" aria-hidden="true">{{ mb_strtoupper(mb_substr($brand['name'], 0, 1)) }}</span>@endif<b>{{ $own !== null ? $brand['name'] : $brand['account'] }}</b></div>
         <div>
+          @if($own !== null)
+          <h2>{{ ($own['heading'] ?? null) ?: __('Sign in to :app', ['app' => $brand['name']]) }}</h2>
+          @if(! empty($own['text']))<p>{{ $own['text'] }}</p>@endif
+          @else
           <h2>{{ __('One account for all your :org apps.', ['org' => $brand['name']]) }}</h2>
           <p>{{ __('Sign in once to open your apps — your admin decides what you can use.') }}</p>
+          @endif
         </div>
         <small>@if($brand['secured_by']){{ __('Secured by Clauth') }} · @endif<a href="{{ $brand['privacy_url'] ?: route('privacy') }}">{{ __('Privacy') }}</a> · <a href="{{ $white && $brand['support_email'] ? 'mailto:'.$brand['support_email'] : route('help') }}">{{ __('Help') }}</a></small>
       @else

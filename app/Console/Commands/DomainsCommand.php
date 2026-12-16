@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AppDomain;
+use App\Services\Audit;
 use App\Services\Domains;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
@@ -15,10 +16,11 @@ use Illuminate\Support\Str;
  *   clauth:domains cert-result --ok | --failed="message"            (san mode: the shared certificate)
  *   clauth:domains cert-result <host> --ok | --failed="message"     (per-host mode: one domain's certificate)
  *   clauth:domains nginx-conf <host> [--tls]                        (per-host mode: the host's nginx server block)
+ *   clauth:domains brand <host> [--panel=#rrggbb] [--heading=] [--text=] | --off   the address carries its one app's own brand
  */
 class DomainsCommand extends Command
 {
-    protected $signature = 'clauth:domains {action=list} {host?} {--all} {--ok} {--failed=} {--tls}';
+    protected $signature = 'clauth:domains {action=list} {host?} {--all} {--ok} {--failed=} {--tls} {--off} {--panel=} {--heading=} {--text=}';
 
     protected $description = 'Custom sign-in domains: nginx/cert host lists and verification checks';
 
@@ -56,6 +58,8 @@ class DomainsCommand extends Command
                     }
                 }
                 break;
+            case 'brand':
+                return $this->appBrand(strtolower((string) $this->argument('host')));
             case 'nginx-conf':
                 $host = strtolower((string) $this->argument('host'));
                 if (! in_array($host, Domains::mainAliases(), true) && ! AppDomain::where('host', $host)->whereIn('status', AppDomain::IN_NGINX)->exists()) {
@@ -69,6 +73,30 @@ class DomainsCommand extends Command
                 $this->table(['host', 'org', 'apps', 'trusted', 'status', 'last error'], AppDomain::with(['apps', 'organization'])->get()
                     ->map(fn ($d) => [$d->host, $d->organization?->slug, $d->apps->pluck('key')->join(','), $d->isTrusted() ? 'yes' : 'no', $d->status, $d->last_error]));
         }
+
+        return self::SUCCESS;
+    }
+
+    /** Show the address's one app as itself, without Clauth or its organization (SPEC-branding §4.1). Clauth owner only: runs on the server. */
+    private function appBrand(string $host): int
+    {
+        $d = AppDomain::with('apps')->where('host', $host)->first();
+        if (! $d || (! $this->option('off') && $d->apps->count() !== 1)) {
+            $this->error($d ? "$host is shared by several apps, so it can't carry one app's brand." : "Unknown domain $host");
+
+            return self::FAILURE;
+        }
+        if ($this->option('panel') && ! preg_match('/^#[0-9A-Fa-f]{6}$/', $this->option('panel'))) {
+            $this->error('--panel must look like #121A2B');
+
+            return self::FAILURE;
+        }
+        $before = $d->app_brand;
+        $d->update(['app_brand' => $this->option('off') ? null : ['panel' => $this->option('panel'),
+            'heading' => Str::limit((string) $this->option('heading'), 80, ''), 'text' => Str::limit((string) $this->option('text'), 200, '')]]);
+        Domains::flush($host);
+        Audit::log('domain.app_brand', 'apps', $d->apps->first(), before: ['app_brand' => $before], after: ['app_brand' => $d->app_brand], orgId: $d->organization_id, actorType: 'system');
+        $this->line("$host: ".($d->app_brand === null ? "the organization's brand" : "{$d->apps->first()->name}'s own brand"));
 
         return self::SUCCESS;
     }

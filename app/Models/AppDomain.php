@@ -29,7 +29,7 @@ class AppDomain extends Model
     protected function casts(): array
     {
         return [
-            'trusted' => 'boolean', 'cert_issued_at' => 'datetime', 'verified_at' => 'datetime', 'reachable_at' => 'datetime', 'active_at' => 'datetime', 'last_checked_at' => 'datetime',
+            'trusted' => 'boolean', 'app_brand' => 'array', 'cert_issued_at' => 'datetime', 'verified_at' => 'datetime', 'reachable_at' => 'datetime', 'active_at' => 'datetime', 'last_checked_at' => 'datetime',
         ];
     }
 
@@ -60,6 +60,12 @@ class AppDomain extends Model
     public function brandApp(): ?Application
     {
         return $this->apps->first();
+    }
+
+    /** The app whose own brand this address carries instead of the organization's: switched on, and the only app here. */
+    public function ownBrandApp(): ?Application
+    {
+        return $this->app_brand !== null && $this->apps->count() === 1 ? $this->apps->first() : null;
     }
 
     /** What the page says when it isn't for a specific app ("Continue to Alab Apparel"). */

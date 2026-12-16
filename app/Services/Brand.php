@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AppDomain;
 use App\Models\Application;
 use App\Models\OAuthClient;
 use App\Models\Organization;
@@ -65,6 +66,21 @@ class Brand
             'secured_by' => $level === 'cobrand'];
     }
 
+    /**
+     * The brand of a custom sign-in address: its one app's own brand when a Clauth owner switched that on
+     * (`clauth:domains brand`), shown without Clauth; else its organization's.
+     */
+    public static function ofDomain(AppDomain $domain): array
+    {
+        if (! $app = $domain->ownBrandApp()) {
+            return self::of($domain->organization, true);
+        }
+
+        return ['level' => 'whitelabel', 'org' => $domain->organization, 'name' => $app->name, 'account' => __(':org Account', ['org' => $app->name]),
+            'logo' => $app->logoUrl(), 'color' => $app->color, 'support_email' => $app->support_email, 'privacy_url' => $app->privacy_url,
+            'terms_url' => $app->terms_url, 'secured_by' => false, 'app' => $domain->app_brand];
+    }
+
     /** Public logo address (absolute, for emails too); only served while the organization is branded. */
     public static function logoUrl(Organization $org): ?string
     {
@@ -95,7 +111,7 @@ class Brand
             return $req->attributes->get($memo);
         }
         if ($domain = $req->attributes->get('clauth.domain')) {
-            $req->attributes->set($memo, $b = self::of($domain->organization, true));
+            $req->attributes->set($memo, $b = self::ofDomain($domain));
 
             return $b;
         }
@@ -116,8 +132,8 @@ class Brand
      */
     public static function forApp(Application $app): array
     {
-        $domain = \App\Models\AppDomain::where('status', 'active')->whereHas('apps', fn ($q) => $q->where('apps.id', $app->id))->with('organization')->first();
-        $b = $domain ? self::of($domain->organization, true) : self::of($app->publisher, false);
+        $domain = AppDomain::where('status', 'active')->whereHas('apps', fn ($q) => $q->where('apps.id', $app->id))->with('organization')->first();
+        $b = $domain ? self::ofDomain($domain) : self::of($app->publisher, false);
         $base = $domain ? 'https://'.$domain->host : rtrim((string) config('clauth.issuer'), '/');
 
         return $b + ['login_url' => $domain ? $base : null,
@@ -129,7 +145,7 @@ class Brand
     public static function button(array $brand): string
     {
         return $brand['level'] === 'clauth' ? __('Sign in with Clauth')
-            : ($brand['org']->signin_text ?: __('Log in with :org', ['org' => $brand['name']]));
+            : ((isset($brand['app']) ? null : $brand['org']->signin_text) ?: __('Log in with :org', ['org' => $brand['name']]));
     }
 
     /** What apps may show publicly: no models, no internal fields. */
@@ -157,6 +173,6 @@ class Brand
     /** Emails may be white-label once the organization has an active sign-in domain of its own. */
     private static function hasOwnDomain(Organization $org): bool
     {
-        return \App\Models\AppDomain::where('organization_id', $org->id)->where('status', 'active')->exists();
+        return AppDomain::where('organization_id', $org->id)->where('status', 'active')->exists();
     }
 }
