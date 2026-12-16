@@ -23,31 +23,33 @@
 </form>
 @endif
 
-<section class="apps-grid" aria-label="Apps">
+<section class="apps-list" aria-label="Apps">
   @foreach($apps as $a)
     @php($host = $a->domains->first()?->host ?? \App\Services\Domains::mainHost())
-    <a class="card appcard" href="{{ route('admin.apps.show', $a->key) }}" data-app-card="{{ mb_strtolower($a->name.' '.$a->key.' '.$a->description) }}">
-      <div class="top">
-        @include('partials.ui.app-icon', ['app' => $a, 'size' => 'lg'])
-        <div class="grow" style="min-width:0"><div class="nm">{{ $a->name }}</div><div class="ds">{{ $a->description ?: $a->key }}</div></div>
-        @include('admin.apps.status', ['a' => $a])
+    @php($clients = $a->clients->where('revoked', false)->count())
+    <a class="card appstrip" href="{{ route('admin.apps.show', $a->key) }}" data-app-card="{{ mb_strtolower($a->name.' '.$a->key.' '.$a->description) }}">
+      @include('partials.ui.app-icon', ['app' => $a, 'size' => 'lg'])
+      <div class="who">
+        <div class="nmrow"><span class="nm">{{ $a->name }}</span>@include('admin.apps.status', ['a' => $a])</div>
+        <div class="ds">{{ $a->description ?: $a->key }}</div>
       </div>
-      <div class="meta">
-        <div><span>People</span><div>{{ $a->grants_count }}</div></div>
-        <div><span>Signed in today</span><div>{{ $today[$a->id] ?? 0 }}</div></div>
-        <div><span>Organizations</span><div>{{ $a->organizations->count() }}</div></div>
-        <div><span>Sign-in page</span><div title="{{ $host }}">{{ $host }}</div></div>
+      <div class="facts">
+        <div><span>People</span><b>{{ $a->grants_count }}</b></div>
+        <div><span>Signed in today</span><b>{{ $today[$a->id] ?? 0 }}</b></div>
+        <div><span>Organizations</span><b>{{ $a->organizations->count() }}</b></div>
+        <div><span>Sign-in page</span><b title="{{ $host }}">{{ $host }}</b></div>
       </div>
-      <span class="small muted">Made by {{ $a->publisher?->name ?? '—' }} · {{ $a->clients->where('revoked', false)->count() }} {{ Str::plural('client', $a->clients->where('revoked', false)->count()) }} · Clauth bar {{ $a->bar_seen_at ? 'seen '.$a->bar_seen_at->diffForHumans() : 'not installed yet' }}</span>
+      <span class="go" aria-hidden="true">@include('partials.icon', ['i' => 'right', 'iconSize' => 18])</span>
+      <div class="foot">Made by {{ $a->publisher?->name ?? '—' }} · {{ $clients }} {{ Str::plural('client', $clients) }} · @if($a->bar_seen_at)Clauth bar seen {{ $a->bar_seen_at->diffForHumans() }}@else<span class="warn-t">Clauth bar not installed yet</span>@endif</div>
     </a>
   @endforeach
   @if($apps->isEmpty() && ($q !== '' || $status !== ''))
-    <div class="card empty" style="grid-column:1/-1"><b>No apps match</b><span>Try another name or clear the filter.</span><a class="btn sm" href="{{ route('admin.apps.index') }}">Clear</a></div>
+    <div class="card empty"><b>No apps match</b><span>Try another name or clear the filter.</span><a class="btn sm" href="{{ route('admin.apps.index') }}">Clear</a></div>
   @endif
-  <div class="card appcard next" data-app-next>
-    <div class="nm">{{ $all->isEmpty() ? 'Connect your first app' : 'Connect your next app' }}</div>
-    <ol><li>Name it and add its sign-in address</li><li>Copy the secret into the app</li><li>Choose who can use it</li></ol>
-    <div class="go"><button class="btn" type="button" data-open-dialog="#connect">Start</button><a href="https://helloclauth.com/docs/" target="_blank" rel="noopener">Read the guide</a></div>
+  <div class="card appnext" data-app-next>
+    <div class="grow"><b>{{ $all->isEmpty() ? 'Connect your first app' : 'Connect your next app' }}</b> <span class="muted">Name it, copy the secret into it, choose who can use it.</span></div>
+    <a href="https://helloclauth.com/docs/" target="_blank" rel="noopener">Read the guide</a>
+    <button class="btn" type="button" data-open-dialog="#connect">Start</button>
   </div>
 </section>
 <p class="small muted" data-app-none hidden>No apps match that search.</p>

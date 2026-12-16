@@ -147,7 +147,9 @@ html:has(.console),body:has(.console){background:var(--bg,#F7F8FA)}
 .av.muted{background:var(--neutral-bg);color:var(--neutral)}.av.warn{background:var(--warn-bg);color:var(--warn)}.av.bad{background:var(--bad-bg);color:var(--bad)}.av.ok{background:var(--ok-bg);color:var(--ok)}
 .av.pending{background:var(--soft);color:var(--muted);border:1px dashed var(--line-hover)}
 .ico,.appic{width:32px;height:32px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#fff;flex:none;overflow:hidden}
-.ico img,.appic img{width:100%;height:100%;object-fit:cover}
+.ico img,.appic img{width:100%;height:100%;object-fit:contain}
+/* Uploaded logos are drawn for light pages: show them whole on white, in both themes. */
+.ico.logo{background:#fff;padding:3px;box-shadow:inset 0 0 0 1px var(--line)}
 .ico.lg,.appic.lg{width:48px;height:48px;font-size:20px;border-radius:12px}
 .ico.sm,.appic.sm{width:24px;height:24px;font-size:11px;border-radius:6px}
 
@@ -311,7 +313,6 @@ dialog.dlg::backdrop{background:var(--overlay)}
 .preview-frame iframe{width:100%;height:100%;border:0}
 .progress{height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
 .progress span{display:block;height:100%;background:var(--accent)}
-.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block;flex:none}
 .divider-v{width:1px;align-self:stretch;background:var(--line)}
 hr.sep{border:0;border-top:1px solid var(--line-3);margin:0}
 
