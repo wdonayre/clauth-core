@@ -14,6 +14,7 @@
           <a href="{{ route('admin.messages.index', 'platform') }}">Platform messages</a>
           <a href="{{ route('admin.themes.index', 'platform') }}">Platform themes</a>
         </div></details>
+      <a class="btn" href="{{ route('admin.orgs.archived') }}">@include('partials.icon', ['i' => 'box', 'iconSize' => 16])Archive @if($archivedCount)<span class="badge muted">{{ $archivedCount }}</span>@endif</a>
       <button class="btn pri" type="button" data-open-dialog="#new-org">@include('partials.icon', ['i' => 'plus', 'iconSize' => 16])New organization</button>
     @endif
   </div>
@@ -61,7 +62,6 @@
           <td><span class="pills">
             @if($o->suspended_at)<span class="badge bad" title="{{ $o->suspend_reason }}">Suspended</span>
             @elseif($o->status !== 'active')<span class="badge bad">{{ ucfirst($o->status) }}</span>
-            @elseif($o->deletion_requested_at)<span class="badge bad">Deleting {{ $o->deletion_requested_at->addDays(\App\Services\OrgLifecycle::GRACE_DAYS)->format('j M') }}</span>
             @elseif($o->apps_count === 0)<span class="badge muted">No apps yet</span>
             @else<span class="badge ok">Active</span>@endif
             @if($o->installRequests->isNotEmpty())<span class="badge info">{{ $o->installRequests->count() }} waiting</span>@endif

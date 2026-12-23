@@ -34,6 +34,23 @@ class Organization extends Model
         return $this->suspended_at !== null;
     }
 
+    /** In the archive (soft-deleted): hidden everywhere, its apps can't sign anyone in, until restored or deleted for good. */
+    public function isArchived(): bool
+    {
+        return $this->deleted_at !== null;
+    }
+
+    /** When the daily job deletes it for good: outside organizations only, 30 days after archiving. Own businesses wait for a person. */
+    public function purgeOn(): ?\Illuminate\Support\Carbon
+    {
+        return $this->deleted_at && ! $this->is_platform ? $this->deleted_at->copy()->addDays(\App\Services\OrgLifecycle::GRACE_DAYS) : null;
+    }
+
+    public function archivedBy(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'archived_by')->withTrashed();
+    }
+
     /** Effective limits (SPEC-organizations §10.1); null = no limit (platform organizations). */
     public function limit(string $key): ?int
     {

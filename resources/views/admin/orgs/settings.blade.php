@@ -4,13 +4,10 @@
 @section('content')
 @include('partials.ui.org-tabs', ['org' => $org])
 @include('admin.orgs._meta')
-@php($deleteOn = $org->deletion_requested_at?->copy()->addDays(\App\Services\OrgLifecycle::GRACE_DAYS))
+@php($canArchive = $canEdit || ($canOwn && ! $org->is_platform))
+@php($impact = $canArchive ? \App\Services\OrgLifecycle::impact($org) : null)
 
 <div style="display:flex;flex-direction:column;gap:16px;max-width:960px">
-  @if($deleteOn)
-    <div class="flash bad" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="grow">{{ $org->name }} will be deleted on {{ $deleteOn->format('j M Y') }}.</span>
-      @if($canOwn)<form method="post" action="{{ route('admin.orgs.deletion.cancel', $org->id) }}">@csrf @method('delete')<button class="btn sm">Cancel deletion</button></form>@endif</div>
-  @endif
   @if($org->suspended_at)<div class="flash bad">Suspended {{ $org->suspended_at->diffForHumans() }}: {{ $org->suspend_reason }}</div>@endif
 
   <section class="card" aria-labelledby="g-h"><h2 id="g-h" class="ch">General</h2>
@@ -79,7 +76,7 @@
   </section>
 
   <section class="card" aria-labelledby="s-h"><h2 id="s-h" class="ch">Status &amp; limits</h2>
-    <div class="set"><div><b>Status</b><p>@if($org->is_platform)Your own business — no usage limits.@elseif($org->verified_at)Verified — higher limits.@else Unverified — starter limits until Clauth reviews it.@endif</p></div>
+    <div class="set"><div><b>Status</b><p>@if($org->is_platform)Your own business — no usage limits.@elseif($org->verified_at)Verified — higher limits.@else Unverified — starter limits until Clauth reviews it. @endif</p></div>
       @if($org->suspended_at)<span class="badge bad">Suspended</span>@elseif($org->status !== 'active')<span class="badge bad">{{ ucfirst($org->status) }}</span>@else<span class="badge ok">Active</span>@endif</div>
     @unless($org->is_platform)
       <div class="set"><div><b>Domain proven</b><p>@if($org->domain_verified_at){{ $org->domain }} · verified {{ $org->domain_verified_at->format('M j') }}@elseif($org->domain){{ $org->domain }} · waiting for the TXT record @else Not yet. <a href="{{ route('admin.orgs.domain.show', $org->id) }}">Prove your domain</a>@endif</p></div>
@@ -135,9 +132,9 @@
       <a class="btn" href="{{ route('admin.orgs.export', $org->id) }}">@include('partials.icon', ['i' => 'download', 'iconSize' => 16])Export</a></div>
   </section>
 
-  @if(! $org->is_platform && ($canEdit || $canOwn))
+  @if($canArchive)
     <section class="card dangerz" aria-labelledby="z-h"><h2 id="z-h" class="ch">Danger zone</h2>
-      @if($canEdit)
+      @if($canEdit && ! $org->is_platform)
         <div class="set" style="border-top:0"><div><b>{{ $org->suspended_at ? 'Restore organization' : 'Suspend organization' }}</b><p>{{ $org->suspended_at ? 'Its apps can sign people in again.' : 'Nobody here can sign in to its apps until you restore it.' }}</p></div>
           @if($org->suspended_at)
             <form method="post" action="{{ route('admin.orgs.restore', $org->id) }}">@csrf @method('delete')<button class="btn">Restore</button></form>
@@ -146,10 +143,8 @@
           @endif
         </div>
       @endif
-      @if($canOwn && ! $deleteOn)
-        <div class="set"><div><b>Delete organization</b><p>Deleted {{ \App\Services\OrgLifecycle::GRACE_DAYS }} days after you ask, unless you cancel. People in no other organization are removed.</p></div>
-          <button class="btn danger" type="button" data-open-dialog="#delete-dlg">Delete</button></div>
-      @endif
+      <div class="set" @if($org->is_platform) style="border-top:0" @endif><div><b>Delete organization</b><p>Moves it to the archive first: hidden, and its apps stop signing people in. @if($canEdit)Restore it or delete it for good from <a href="{{ route('admin.orgs.archived') }}">the archive</a>. @else Clauth can restore it for {{ \App\Services\OrgLifecycle::GRACE_DAYS }} days. @endif</p></div>
+        <button class="btn danger" type="button" data-open-dialog="#delete-dlg">Delete</button></div>
     </section>
   @endif
 </div>
@@ -163,12 +158,18 @@
     </form>
   </dialog>
 @endif
-@if($canOwn && ! $org->is_platform && ! $deleteOn)
+@if($canArchive)
   <dialog class="dlg" id="delete-dlg" aria-labelledby="delete-h" @error('confirm') data-open-on-load @enderror>
-    <form method="post" action="{{ route('admin.orgs.deletion', $org->id) }}">@csrf
-      <div class="dlg-h"><h2 id="delete-h">Delete {{ $org->name }}?</h2><p>People, access, invites, its apps and domains are deleted after {{ \App\Services\OrgLifecycle::GRACE_DAYS }} days. Export first.</p></div>
-      <div class="dlg-b"><label class="f"><span>Type <b class="mono">{{ $org->slug }}</b> to confirm</span><input class="in mono" name="confirm" required autocomplete="off">@error('confirm')<span class="err">{{ $message }}</span>@enderror</label></div>
-      <div class="dlg-f"><button class="btn" type="button" data-close-dialog>Cancel</button><button class="btn danger solid">Delete in {{ \App\Services\OrgLifecycle::GRACE_DAYS }} days</button></div>
+    <form method="post" action="{{ route('admin.orgs.archive', $org->id) }}">@csrf
+      <div class="dlg-h"><h2 id="delete-h">Delete {{ $org->name }}?</h2><p>It goes to the archive first. Nothing is removed yet, and it can be restored.@if(! $org->is_platform) It is deleted for good after {{ \App\Services\OrgLifecycle::GRACE_DAYS }} days. @endif</p></div>
+      <div class="dlg-b" style="display:flex;flex-direction:column;gap:12px">
+        <ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+          <li>{{ $impact['people'] === 1 ? '1 person loses' : $impact['people'].' people lose' }} access to apps through {{ $org->name }}.</li>
+          @if($impact['apps'])<li class="err" style="color:var(--bad)"><b>{{ implode(', ', $impact['apps']) }}</b> {{ count($impact['apps']) === 1 ? 'stops' : 'stop' }} signing anyone in, in every organization.</li>@endif
+          @if($impact['domains'])<li>Sign-in {{ Str::plural('address', count($impact['domains'])) }} {{ implode(', ', $impact['domains']) }} {{ count($impact['domains']) === 1 ? 'stops' : 'stop' }} working.</li>@endif
+        </ul>
+        <label class="f"><span>Type <b class="mono">{{ $org->slug }}</b> to confirm</span><input class="in mono" name="confirm" required autocomplete="off">@error('confirm')<span class="err">{{ $message }}</span>@enderror</label></div>
+      <div class="dlg-f"><button class="btn" type="button" data-close-dialog>Cancel</button><button class="btn danger solid">Move to archive</button></div>
     </form>
   </dialog>
 @endif

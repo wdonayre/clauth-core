@@ -43,7 +43,7 @@ class Suspensions
     }
 
     /** Access tokens stop working right away (refresh is refused by the token endpoint). */
-    private static function cutTokens(Application $app): void
+    public static function cutTokens(Application $app): void
     {
         $clients = $app->clients()->pluck('id');
         $ids = DB::table('oauth_access_tokens')->whereIn('client_id', $clients)->where('revoked', false)->pluck('id');
@@ -51,7 +51,7 @@ class Suspensions
         DB::table('oauth_refresh_tokens')->whereIn('access_token_id', $ids)->update(['revoked' => true]);
     }
 
-    private static function flushDomains(Organization $org): void
+    public static function flushDomains(Organization $org): void
     {
         foreach (DB::table('app_domains')->where('organization_id', $org->id)->pluck('host') as $h) {
             Domains::flush($h);

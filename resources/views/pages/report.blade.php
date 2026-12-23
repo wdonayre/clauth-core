@@ -6,7 +6,7 @@
   <div class="ttl">
     <h1>{{ __('Report this page') }}</h1>
     <p class="lede">@if($app){{ $app->publisher && ! $app->isFirstParty()
-      ? __('Tell Clauth if a sign-in page looks wrong — this one is for :app by :org.', ['app' => $app->name, 'org' => $app->publisher->name])
+      ? __('Tell Clauth if a sign-in page looks wrong — this one is for :app by :org.', ['app' => $app->name, 'org' => $app->publisher?->name ?? '—'])
       : __('Tell Clauth if a sign-in page looks wrong — this one is for :app.', ['app' => $app->name]) }}@else{{ __('Tell Clauth if a sign-in page looks wrong.') }}@endif</p>
   </div>
   @include('partials.errors')

@@ -65,7 +65,7 @@ class OrgRequestController
             'apps_limit' => 'nullable|integer|min:0|max:1000',
             'branding_allowed' => ['nullable', Rule::in(array_keys(Brand::LEVELS))],
         ]);
-        if (Organization::where('slug', $orgRequest->slug)->exists()) {
+        if (Organization::withTrashed()->where('slug', $orgRequest->slug)->exists()) {
             return back()->withErrors(['request' => "The short name {$orgRequest->slug} is taken now. Ask them to pick another one."]);
         }
         $person = $orgRequest->user_id ? User::where('id', $orgRequest->user_id)->where('status', 'active')->first() : null;
@@ -140,7 +140,7 @@ class OrgRequestController
             'email' => (bool) $r->email_verified_at,
             'free' => $free,
             'match' => $site && ! $free ? ($mail === $site || str_ends_with($mail, '.'.$site)) : null,
-            'slug' => ! Organization::where('slug', $r->slug)->exists(),
+            'slug' => ! Organization::withTrashed()->where('slug', $r->slug)->exists(),
             'reserved' => collect(config('clauth.reserved_key_prefixes'))->contains(fn ($p) => str_starts_with($r->slug, $p)),
             'first' => $r->user_id ? OrganizationRequest::where('user_id', $r->user_id)->whereKeyNot($r->id)->doesntExist() : null,
             'owns' => $r->user_id ? DB::table('organization_user')->where('user_id', $r->user_id)->where('role', 'owner')->count() : null,

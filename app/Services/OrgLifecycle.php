@@ -67,25 +67,62 @@ class OrgLifecycle
         ];
     }
 
-    public static function requestDeletion(Organization $org, User $by): void
+    /**
+     * "Delete" step 1: move to the archive. Nothing is removed: the organization is hidden everywhere, its apps stop
+     * signing anyone in (their tokens are cut now), its sign-in domains stop, and its people's access through it ends.
+     * Restore puts it all back as it was. Outside organizations are deleted for good 30 days later; own businesses wait.
+     */
+    public static function archive(Organization $org, User $by): void
     {
-        $org->update(['deletion_requested_at' => now(), 'deletion_requested_by' => $by->id]);
-        Audit::log('org.deletion_requested', 'admin', $org, after: ['purge_after' => now()->addDays(self::GRACE_DAYS)->toDateString()], orgId: $org->id);
+        foreach ($org->publishedApps()->get() as $app) {
+            Suspensions::cutTokens($app);
+        }
+        $org->forceFill(['archived_by' => $by->id])->save();
+        $org->delete();
+        Suspensions::flushDomains($org);
+        Audit::log('org.archived', 'admin', $org, after: ['purge_after' => $org->purgeOn()?->toDateString()], orgId: $org->id);
     }
 
-    public static function cancelDeletion(Organization $org): void
+    public static function restore(Organization $org): void
     {
-        $org->update(['deletion_requested_at' => null, 'deletion_requested_by' => null]);
-        Audit::log('org.deletion_cancelled', 'admin', $org, orgId: $org->id);
+        $org->restore();
+        $org->forceFill(['archived_by' => null, 'deletion_requested_at' => null, 'deletion_requested_by' => null])->save();
+        Suspensions::flushDomains($org);
+        Audit::log('org.restored', 'admin', $org, orgId: $org->id);
+    }
+
+    /** What a for-good delete takes with it, for the confirm step. */
+    public static function impact(Organization $org): array
+    {
+        $userIds = DB::table('organization_user')->where('organization_id', $org->id)->pluck('user_id');
+
+        return [
+            'people' => $userIds->count(),
+            'accounts' => User::whereIn('id', $userIds)->whereNull('clauth_role')
+                ->whereDoesntHave('organizations', fn ($o) => $o->withTrashed()->whereKeyNot($org->id))->count(),
+            'apps' => $org->publishedApps()->orderBy('name')->pluck('name')->all(),
+            'domains' => AppDomain::where('organization_id', $org->id)->orderBy('host')->pluck('host')->all(),
+        ];
+    }
+
+    /** Why a for-good delete isn't allowed yet, or null. William's own businesses must hand their apps over first. */
+    public static function purgeBlocker(Organization $org): ?string
+    {
+        if ($org->is_platform && $org->publishedApps()->exists()) {
+            return "{$org->name} still publishes ".$org->publishedApps()->orderBy('name')->pluck('name')->join(', ', ' and ')
+                .'. Move them to another organization (App › Settings › Publisher) or delete them first.';
+        }
+
+        return null;
     }
 
     /**
-     * Hard delete after the grace period: memberships, access, invites, installations, its published apps (with their
+     * "Delete" step 2, from the archive (by hand, or for outside organizations 30 days after archiving): memberships, access, invites, installations, its published apps (with their
      * clients, roles, consents, tokens) and its sign-in domains. People who belong nowhere else are deleted too.
      */
     public static function purge(Organization $org): void
     {
-        abort_if($org->is_platform, 422);
+        abort_if(self::purgeBlocker($org) !== null, 422, (string) self::purgeBlocker($org));
         DB::transaction(function () use ($org) {
             $userIds = DB::table('organization_user')->where('organization_id', $org->id)->pluck('user_id');
             foreach ($org->publishedApps()->get() as $app) {
@@ -108,11 +145,12 @@ class OrgLifecycle
             Invite::where('organization_id', $org->id)->delete();
             DB::table('app_installations')->where('organization_id', $org->id)->delete();
             DB::table('organization_user')->where('organization_id', $org->id)->delete();
-            foreach (User::whereIn('id', $userIds)->whereNull('clauth_role')->whereDoesntHave('organizations')->get() as $u) {
+            // Accounts in no other organization (archived ones count: they may still come back).
+            foreach (User::whereIn('id', $userIds)->whereNull('clauth_role')->whereDoesntHave('organizations', fn ($o) => $o->withTrashed())->get() as $u) {
                 Sessions::revokeAll($u);
                 $u->forceDelete();
             }
-            Audit::log('org.purged', 'admin', null, before: ['slug' => $org->slug, 'name' => $org->name], actorType: 'system');
+            Audit::log('org.purged', 'admin', null, before: ['slug' => $org->slug, 'name' => $org->name], actorType: auth()->check() ? null : 'system');
             $org->forceDelete();
         });
     }

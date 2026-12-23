@@ -43,7 +43,9 @@ class Domains
     {
         // A suspended organization's domains aren't served: sign-in falls back to the main domain.
         $id = Cache::remember('clauth.domain.'.strtolower($host), 60, fn () => AppDomain::where('host', strtolower($host))->where('status', 'active')
-            ->whereDoesntHave('organization', fn ($o) => $o->whereNotNull('suspended_at'))->value('id') ?? 0);
+            ->whereDoesntHave('organization', fn ($o) => $o->whereNotNull('suspended_at'))
+            // An archived organization is hidden by its soft delete: its domains aren't served either.
+            ->where(fn ($q) => $q->whereNull('organization_id')->orWhereHas('organization'))->value('id') ?? 0);
 
         return $id ? AppDomain::with(['apps', 'organization'])->find($id) : null;
     }

@@ -3,7 +3,7 @@
 @section('no-brand', true)
 @php($color = $app->color ?: '#0B0D12')
 @php($logo = $theme['logo'] ?? null)
-@php($org = $app->publisher->name)
+@php($org = $app->publisher?->name ?? $app->name)
 @section('card')
   <span class="app-ico {{ \App\Services\Theme::luminance($color) > 0.45 ? 'light' : '' }}" style="background:{{ $logo ? 'transparent' : $color }}" aria-hidden="true">@if($logo)<img src="{{ $logo }}" alt="">@else{{ $app->letter() }}@endif</span>
   <div class="ttl">

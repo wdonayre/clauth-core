@@ -163,12 +163,13 @@ class OnboardingTest extends ClauthTestCase
         $this->assertStringNotContainsString('cakesbygrace', json_encode($json));
         $this->as($olga)->get('/admin/orgs/'.$this->cbg->id.'/export')->assertNotFound();
 
-        // Deletion: request, purge after 30 days; people only here are deleted, the others stay.
-        $this->as($olga)->post('/admin/orgs/'.$foo->id.'/deletion', ['confirm' => 'nope'])->assertSessionHasErrors('confirm');
-        $this->as($olga)->post('/admin/orgs/'.$foo->id.'/deletion', ['confirm' => 'foo-ltd'])->assertSessionHasNoErrors();
+        // Delete = archive first; an outside organization is deleted for good 30 days later. People only here go too.
+        $this->as($olga)->post('/admin/orgs/'.$foo->id.'/archive', ['confirm' => 'nope'])->assertSessionHasErrors('confirm');
+        $this->as($olga)->post('/admin/orgs/'.$foo->id.'/archive', ['confirm' => 'foo-ltd'])->assertRedirect(route('account'));
+        $this->assertTrue(Organization::withTrashed()->find($foo->id)->isArchived());
         $this->artisan('clauth:orgs-purge')->assertSuccessful();
-        $this->assertNotNull(Organization::find($foo->id), 'not before 30 days');
-        $foo->forceFill(['deletion_requested_at' => now()->subDays(31)])->save();
+        $this->assertNotNull(Organization::withTrashed()->find($foo->id), 'not before 30 days');
+        Organization::withTrashed()->find($foo->id)->forceFill(['deleted_at' => now()->subDays(31)])->save();
         $this->artisan('clauth:orgs-purge')->assertSuccessful();
         $this->assertNull(Organization::withTrashed()->find($foo->id));
         $this->assertNull(Application::withTrashed()->where('key', 'rota')->first());
@@ -177,8 +178,12 @@ class OnboardingTest extends ClauthTestCase
         $this->assertNull(User::withTrashed()->find($olga->id), 'belonged only to Foo');
     }
 
-    public function test_williams_organizations_cannot_be_deleted(): void
+    public function test_only_a_clauth_owner_can_archive_williams_organizations(): void
     {
-        $this->as($this->owner)->post('/admin/orgs/'.$this->cbg->id.'/deletion', ['confirm' => 'cakesbygrace'])->assertStatus(422);
+        $gina = $this->makeUser('gina@cakesbygrace.ph');
+        $gina->organizations()->attach($this->cbg->id, ['role' => 'owner']);
+        $gina->forceFill(['two_factor_secret' => TwoFactor::newSecret(), 'two_factor_confirmed_at' => now()])->save();
+        $this->as($gina)->post('/admin/orgs/'.$this->cbg->id.'/archive', ['confirm' => 'cakesbygrace'])->assertNotFound();
+        $this->assertFalse($this->cbg->fresh()->isArchived());
     }
 }

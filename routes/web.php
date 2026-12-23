@@ -197,8 +197,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/orgs/{org}/domain/check', [Admin\OrgController::class, 'checkDomain'])->name('orgs.domain.check');
         Route::post('/orgs/{org}/terms', [Admin\OrgController::class, 'acceptTerms'])->name('orgs.terms');
         Route::get('/orgs/{org}/export', [Admin\OrgController::class, 'export'])->name('orgs.export');
-        Route::post('/orgs/{org}/deletion', [Admin\OrgController::class, 'requestDeletion'])->name('orgs.deletion');
-        Route::delete('/orgs/{org}/deletion', [Admin\OrgController::class, 'cancelDeletion'])->name('orgs.deletion.cancel');
+        Route::post('/orgs/{org}/archive', [Admin\OrgController::class, 'archive'])->name('orgs.archive');
         Route::post('/orgs/{org}/apps', [Admin\OrgController::class, 'addApp'])->name('orgs.apps.store');
         Route::delete('/orgs/{org}/apps/{app}', [Admin\OrgController::class, 'removeApp'])->name('orgs.apps.destroy');
         Route::post('/orgs/{org}/requests/{app}', [Admin\OrgController::class, 'approve'])->name('orgs.requests.approve');
@@ -302,6 +301,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/org-requests/{orgRequest}/info', [Admin\OrgRequestController::class, 'askInfo'])->name('org-requests.info');
         Route::post('/org-requests/{orgRequest}/reject', [Admin\OrgRequestController::class, 'reject'])->name('org-requests.reject');
         Route::delete('/orgs/{org}/suspend', [Admin\OrgController::class, 'restore'])->name('orgs.restore');
+        Route::get('/archived-orgs', [Admin\OrgController::class, 'archived'])->name('orgs.archived');
+        Route::post('/archived-orgs/{id}/restore', [Admin\OrgController::class, 'unarchive'])->name('orgs.unarchive');
+        Route::delete('/archived-orgs/{id}', [Admin\OrgController::class, 'purge'])->name('orgs.purge');
         Route::post('/apps/{app}/suspend', [Admin\AppController::class, 'suspend'])->name('apps.suspend');
         Route::delete('/apps/{app}/suspend', [Admin\AppController::class, 'restore'])->name('apps.restore');
 

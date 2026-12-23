@@ -256,6 +256,9 @@ class AuditController
             'app.client_deregistered' => ["$actor removed a client from $app", null],
             'app.domain_added', 'app.domain_removed', 'app.domain_active', 'app.domain_problem', 'app.domain_updated', 'app.domain_shared', 'app.domain_lost', 'app.domain_taken_over' => [
                 "$app: ".e(Str::lcfirst(Audit::label($e->event))), isset($a['host']) || isset($b['host']) ? e($a['host'] ?? $b['host']) : null],
+            'org.archived' => ["$actor moved ".$bold($e->organization?->name ?? 'an organization').' to the archive', isset($a['purge_after']) ? 'Deleted for good on '.e($a['purge_after']).' unless restored' : null],
+            'org.restored' => ["$actor restored ".$bold($e->organization?->name ?? 'an organization').' from the archive', null],
+            'org.purged' => ["$actor deleted ".$bold($b['name'] ?? 'an organization').' for good', isset($b['slug']) ? e($b['slug']) : null],
             'report.closed' => ["$actor closed a report about ".$bold($a['host'] ?? 'a sign-in page'), null],
             default => [self::fallback($e, $actor, $subj, $name, $bold), null],
         };

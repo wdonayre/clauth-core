@@ -56,10 +56,11 @@ class Application extends Model
         return $this->belongsTo(Organization::class, 'owner_organization_id');
     }
 
-    /** Suspended by a Clauth owner, itself or through its publisher (SPEC-organizations §10.4). */
+    /** Suspended by a Clauth owner, itself or through its publisher (SPEC-organizations §10.4), or its publisher is archived. */
     public function isSuspended(): bool
     {
-        return $this->suspended_at !== null || ($this->owner_organization_id && $this->publisher?->suspended_at !== null);
+        // An archived publisher is hidden by its soft delete, so a missing publisher counts as suspended too.
+        return $this->suspended_at !== null || ($this->owner_organization_id && (! $this->publisher || $this->publisher->suspended_at !== null));
     }
 
     /** First-party for sign-in purposes: published by one of William's own (platform) organizations. */

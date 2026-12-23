@@ -35,6 +35,7 @@ class OrgController
         $me = auth()->user();
 
         return view('admin.orgs.index', [
+            'archivedCount' => $me->isOwner() ? Organization::onlyTrashed()->count() : 0,
             'orgs' => Organization::withCount(['users', 'apps'])
                 ->with(['apps:id,name', 'publishedApps:id,name,owner_organization_id', 'installRequests.publisher',
                     'users' => fn ($q) => $q->wherePivotIn('role', ['owner', 'admin'])->orderBy('name')])
@@ -357,25 +358,53 @@ class OrgController
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
-    /** Ask for the organization to be deleted after a 30-day grace period. Owners only; never William's own. */
-    public function requestDeletion(Request $request, Organization $org)
+    /**
+     * Delete, step 1: move the organization to the archive. Its own owners may archive an outside organization;
+     * William's own businesses only by a Clauth owner. Restoring and deleting for good are on the Archive page.
+     */
+    public function archive(Request $request, Organization $org)
     {
         $this->visibleOrg($org);
-        abort_if($org->is_platform, 422, 'William’s own organizations can’t be deleted here.');
-        abort_unless($request->user()->isOwner() || in_array($org->id, $request->user()->ownedOrgIds(), true), 404);
+        $me = $request->user();
+        abort_unless($me->isOwner() || (! $org->is_platform && in_array($org->id, $me->ownedOrgIds(), true)), 404);
         $request->validate(['confirm' => ['required', Rule::in([$org->slug])]], ['confirm.in' => 'Type the organization’s short name to confirm.']);
-        OrgLifecycle::requestDeletion($org, $request->user());
+        OrgLifecycle::archive($org, $me);
+        $when = $org->purgeOn() ? ' It is deleted for good on '.$org->purgeOn()->format('j M Y').' unless it is restored.' : ' It stays there until someone deletes it.';
 
-        return back()->with('status', "{$org->name} will be deleted on ".now()->addDays(OrgLifecycle::GRACE_DAYS)->format('j M Y').'. You can cancel until then.');
+        return $me->isOwner()
+            ? redirect()->route('admin.orgs.archived')->with('status', "{$org->name} is in the archive.{$when}")
+            : redirect()->route('account')->with('status', "{$org->name} is in the archive.{$when} Ask Clauth to restore it if this was a mistake.");
     }
 
-    public function cancelDeletion(Request $request, Organization $org)
+    /** Clauth owners: the Archive. */
+    public function archived()
     {
-        $this->visibleOrg($org);
-        abort_unless($request->user()->isOwner() || in_array($org->id, $request->user()->ownedOrgIds(), true), 404);
-        OrgLifecycle::cancelDeletion($org);
+        $orgs = Organization::onlyTrashed()->with('archivedBy')->withCount('users')->orderByDesc('deleted_at')->get();
 
-        return back()->with('status', "Deletion of {$org->name} cancelled.");
+        return view('admin.orgs.archived', ['orgs' => $orgs,
+            'impact' => $orgs->mapWithKeys(fn ($o) => [$o->id => OrgLifecycle::impact($o) + ['blocker' => OrgLifecycle::purgeBlocker($o)]])]);
+    }
+
+    public function unarchive(string $id)
+    {
+        $org = Organization::onlyTrashed()->findOrFail($id);
+        OrgLifecycle::restore($org);
+
+        return redirect()->route('admin.orgs.settings', $org->id)->with('status', "{$org->name} is back. Its apps can sign people in again.");
+    }
+
+    /** Delete, step 2: for good, from the archive. */
+    public function purge(Request $request, string $id)
+    {
+        $org = Organization::onlyTrashed()->findOrFail($id);
+        $request->validate(['confirm' => ['required', Rule::in([$org->slug])]], ['confirm.in' => 'Type the organization’s short name to confirm.']);
+        if ($why = OrgLifecycle::purgeBlocker($org)) {
+            return back()->withErrors(['confirm' => $why])->with('open', $org->id);
+        }
+        $name = $org->name;
+        OrgLifecycle::purge($org);
+
+        return redirect()->route('admin.orgs.archived')->with('status', "{$name} is deleted for good.");
     }
 
     /** Make one of your own apps available in an organization you run. */

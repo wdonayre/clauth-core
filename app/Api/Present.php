@@ -42,7 +42,7 @@ class Present
             $out['grants'] = Grant::with(['app', 'role', 'organization'])->where('user_id', $u->id)
                 ->when($orgIds !== null, fn ($q) => $q->whereIn('organization_id', $orgIds))->get()->map(fn ($g) => self::grant($g))->values();
             $out['profiles'] = $u->accessProfiles()->with('organization')->when($orgIds !== null, fn ($q) => $q->whereIn('organization_id', $orgIds))->get()
-                ->map(fn ($p) => ['org' => $p->organization->slug, 'profile' => $p->key, 'name' => $p->name])->values();
+                ->filter(fn ($p) => $p->organization)->map(fn ($p) => ['org' => $p->organization->slug, 'profile' => $p->key, 'name' => $p->name])->values();
             $out['sign_in_methods'] = array_values(array_filter([$u->password ? 'password' : null, ...$u->socialIdentities->pluck('provider')->all()]));
         }
 

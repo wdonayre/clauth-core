@@ -6,17 +6,17 @@ use App\Models\Organization;
 use App\Services\OrgLifecycle;
 use Illuminate\Console\Command;
 
-/** Daily: delete organizations whose deletion was requested more than 30 days ago (SPEC-organizations §10.5). */
+/** Daily: delete outside organizations archived more than 30 days ago (SPEC-organizations §10.5). William's own wait for a person. */
 class PurgeOrgsCommand extends Command
 {
     protected $signature = 'clauth:orgs-purge';
 
-    protected $description = 'Hard-delete organizations past their 30-day deletion grace period';
+    protected $description = 'Delete for good outside organizations archived more than 30 days ago';
 
     public function handle(): int
     {
-        foreach (Organization::withTrashed()->where('is_platform', false)->whereNotNull('deletion_requested_at')
-            ->where('deletion_requested_at', '<', now()->subDays(OrgLifecycle::GRACE_DAYS))->get() as $org) {
+        foreach (Organization::onlyTrashed()->where('is_platform', false)
+            ->where('deleted_at', '<', now()->subDays(OrgLifecycle::GRACE_DAYS))->get() as $org) {
             $this->line("purging {$org->slug}");
             OrgLifecycle::purge($org);
         }

@@ -112,11 +112,12 @@ class OrgPagesTest extends ClauthTestCase
         $this->assertSame('Foo Limited', $this->foo->fresh()->name);
         $this->as($this->olga)->put('/admin/orgs/'.$this->foo->id.'/general', ['name' => 'X', 'website' => 'javascript:alert(1)'])->assertSessionHasErrors('website');
 
-        // Admins can't rename; Clauth owners see suspend + status controls; William's own orgs have no danger zone.
+        // Admins can't rename; Clauth owners see suspend + status controls; William's own orgs: delete (to the archive) but no suspend.
         $this->as($this->adam)->put('/admin/orgs/'.$this->foo->id.'/general', ['name' => 'Nope'])->assertNotFound();
         $this->as($this->adam)->get('/admin/orgs/'.$this->foo->id.'/settings')->assertOk()->assertSee('Only owners of')->assertDontSee('Delete organization');
         $this->as($this->owner)->get('/admin/orgs/'.$this->foo->id.'/settings')->assertSee('Suspend organization')->assertSee('Clauth owner controls');
-        $this->as($this->owner)->get('/admin/orgs/'.$this->cbg->id.'/settings')->assertOk()->assertDontSee('Danger zone')->assertSee('Sign-in rules');
+        $this->as($this->owner)->get('/admin/orgs/'.$this->cbg->id.'/settings')->assertOk()->assertSee('Danger zone')->assertSee('Delete organization')
+            ->assertDontSee('Suspend organization')->assertSee('Sign-in rules');
     }
 
     public function test_request_review_page_checks_and_decides(): void
