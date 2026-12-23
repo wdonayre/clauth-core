@@ -164,7 +164,7 @@
       <div class="dlg-h"><h2 id="delete-h">Delete {{ $org->name }}?</h2><p>It goes to the archive first. Nothing is removed yet, and it can be restored.@if(! $org->is_platform) It is deleted for good after {{ \App\Services\OrgLifecycle::GRACE_DAYS }} days. @endif</p></div>
       <div class="dlg-b" style="display:flex;flex-direction:column;gap:12px">
         <ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
-          <li>{{ $impact['people'] === 1 ? '1 person loses' : $impact['people'].' people lose' }} access to apps through {{ $org->name }}.</li>
+          <li>{{ $impact['people'] === 1 ? '1 person loses' : $impact['people'].' people lose' }} access to apps through {{ rtrim($org->name, '.') }}.</li>
           @if($impact['apps'])<li class="err" style="color:var(--bad)"><b>{{ implode(', ', $impact['apps']) }}</b> {{ count($impact['apps']) === 1 ? 'stops' : 'stop' }} signing anyone in, in every organization.</li>@endif
           @if($impact['domains'])<li>Sign-in {{ Str::plural('address', count($impact['domains'])) }} {{ implode(', ', $impact['domains']) }} {{ count($impact['domains']) === 1 ? 'stops' : 'stop' }} working.</li>@endif
         </ul>
