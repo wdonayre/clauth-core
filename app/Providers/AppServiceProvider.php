@@ -30,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
     {
         \App\Models\Grant::observe(\App\Observers\GrantObserver::class);
         \App\Models\User::observe(\App\Observers\UserObserver::class);
+        // CLBrain connector (config/clbrain.php): membership and organization changes for mapped organizations' brains.
+        \App\Models\OrganizationMember::observe(\App\Observers\OrganizationMemberObserver::class);
+        \App\Models\Organization::observe(\App\Observers\OrganizationObserver::class);
         if (str_starts_with(config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }

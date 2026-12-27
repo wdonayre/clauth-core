@@ -57,10 +57,9 @@ class Invites
     public static function apply(Invite $invite, User $user): void
     {
         if ($invite->organization_id) {
-            $user->organizations()->syncWithoutDetaching([$invite->organization_id => ['joined_at' => now()]]);
-            if ($invite->org_role || $invite->is_org_admin) {
-                $user->organizations()->updateExistingPivot($invite->organization_id, ['role' => $invite->org_role ?: 'admin']);
-            }
+            // One write, so a new member joins with their role (one "joined" event for the brain, not joined + role changed).
+            $user->organizations()->syncWithoutDetaching([$invite->organization_id => ['joined_at' => now()]
+                + ($invite->org_role || $invite->is_org_admin ? ['role' => $invite->org_role ?: 'admin'] : [])]);
             // Profiles first, then any per-app roles picked in the invite as exceptions; then work out the grants.
             $org = Organization::find($invite->organization_id);
             foreach (AccessProfile::where('organization_id', $org->id)->whereIn('id', $invite->profiles ?? [])->pluck('id') as $pid) {

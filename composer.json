@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.2",
         "bacon/bacon-qr-code": "^3.1",
+        "clbrain/laravel": "^0.2.1",
         "laravel/framework": "^12.0",
         "laravel/passport": "^13.10",
         "laravel/socialite": "^5.32",
@@ -89,5 +90,20 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "repositories": [{
+        "name": "clbrain-laravel",
+        "type": "path",
+        "url": "packages/clbrain/laravel",
+        "options": {
+            "symlink": true
+        }
+    },{
+        "name": "clbrain-php",
+        "type": "path",
+        "url": "packages/clbrain/php",
+        "options": {
+            "symlink": true
+        }
+    }]
 }

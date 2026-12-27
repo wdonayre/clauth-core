@@ -977,7 +977,7 @@ class UserController
             $user->accessProfiles()->detach();
             $user->teams()->detach();
             DB::table('user_attributes')->where('user_id', $user->id)->delete();
-            $user->organizations()->detach();
+            $user->organizations()->detach($user->organizations()->pluck('organizations.id')->all()); // ids: fires the leave events
             $user->socialIdentities()->delete();
             $user->devices()->delete();
             Invite::where('email', $email)->whereNull('accepted_at')->whereNull('revoked_at')->update(['revoked_at' => now()]);

@@ -51,3 +51,58 @@ From the archive a Clauth owner restores it (everything comes back as it was) or
 
 **Related settings / data:** `organizations.deleted_at` (archived when set), `organizations.archived_by`;
 `OrgLifecycle::archive / restore / purge / purgeBlocker`; audit events `org.archived`, `org.restored`, `org.purged`.
+
+---
+
+## CLBrain connector
+
+**Status:** Built 2026-12-27, **not switched on** (no `CLBRAIN_URL` in production; no organization mapped).
+
+**What it does:** Tells an organization's CLBrain brain (its long-term memory) about business changes in Clauth, in
+plain sentences: someone joined or left the organization, their role in it changed, they were given, changed or lost a
+role in an app, the organization was created, archived or restored, an app was connected to it or disconnected. Each
+organization has its own brain; organizations not mapped to one send nothing.
+
+**Never sent:** passwords, tokens, codes, secrets, sign-ins or failed sign-ins, IP addresses, email addresses, phone
+numbers. Only names, the change, and links of the form `clauth:user/<sub>`, `clauth:org/<id>`, `clauth:app/<id>`.
+
+**Where to find it:** No screen. Server settings in `shared/.env`, the command `php artisan clbrain:orgs`, the table
+`clbrain_outbox`. Code: `config/clbrain.php`, `app/Services/BrainFeed.php`, `packages/clbrain/` (vendored connector,
+see `packages/clbrain/VENDORED.md`).
+
+**Who it's for:** Clauth owners / whoever runs the server. Organization owners see the result in their brain, not in Clauth.
+
+**How to switch it on (needs the organization owner's OK):**
+1. In the brain server: create the organization's brain (e.g. `cakes-by-grace`), then `clbrain source add clauth --org cakes-by-grace`; keep the secret it prints.
+2. In Clauth's `shared/.env`:
+   ```
+   CLBRAIN_URL=http://127.0.0.1:8787/v1/orgs/{brain}/events
+   CLBRAIN_ORGS=<CakesbyGrace organization id>=cakes-by-grace
+   CLBRAIN_SECRET_CAKES_BY_GRACE=<secret from step 1>
+   ```
+   The organization id is the ULID on the organization's console address (`/admin/orgs/<id>`).
+3. `php artisan migrate --force` (creates `clbrain_outbox`; the release does this already), then `php artisan optimize`.
+4. Make a small change (e.g. a role) and run `php artisan clbrain:orgs send`, then `clbrain:orgs status`: one row sent.
+   The scheduler then sends every minute.
+More organizations: add `id=slug` pairs to `CLBRAIN_ORGS` (comma-separated) and one `CLBRAIN_SECRET_<SLUG>` each.
+
+**Commands:** `php artisan clbrain:orgs send | status | stuck [hours] | retry <id> --brain=<slug> | prune [days]`.
+Scheduled when `CLBRAIN_URL` is set: send every minute, stuck daily 07:00, prune weekly (sent rows older than 30 days).
+
+**Common questions:**
+- *Does a down brain slow Clauth or break sign-in?* No. Events wait in `clbrain_outbox` and go out oldest first when
+  the brain answers again (retries back off up to 1 h).
+- *Pause sending without losing events?* `CLBRAIN_ENABLED=false` (+ `optimize`): events keep queueing; set it back to catch up.
+- *Turn it off completely?* Empty `CLBRAIN_URL` (+ `optimize`): nothing is written or sent any more.
+- *Why didn't an old change show up?* Only changes made after switching on are sent; there is no back-fill.
+
+**Common failures + fixes:**
+- `clbrain [<slug>]: no secret (CLBRAIN_SECRET_…)`: the secret env key is missing or misspelled (upper case, dashes as underscores). Events stay queued.
+- `clbrain:orgs stuck` lists rows with `HTTP 401`: wrong secret, or the source was not added in that brain. Fix, then they retry by themselves.
+- Rows `failed` with `HTTP 400`: the brain refused the event; fix the cause, then `clbrain:orgs retry <id> --brain=<slug>`.
+- Nothing is written for an organization: its id isn't in `CLBRAIN_ORGS`, or config is cached (`php artisan optimize` after editing `.env`).
+- Changes made straight in the database (or a whole organization deleted for good) send nothing; only changes through Clauth do.
+
+**Related settings / data:** env `CLBRAIN_URL`, `CLBRAIN_ORGS`, `CLBRAIN_SECRET_<SLUG>`, `CLBRAIN_SOURCE` (default
+`clauth`), `CLBRAIN_ENABLED`; table `clbrain_outbox` (`brain` column = which brain); hooks in `GrantObserver`,
+`OrganizationMemberObserver` (the `organization_user` pivot), `OrganizationObserver`, `Installations`.
