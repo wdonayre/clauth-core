@@ -34,3 +34,10 @@ Schedule::call(fn () => DB::table('webhook_deliveries')->where('created_at', '<'
 
 // Organization requests with no answer from either side for 30 days close by themselves (SPEC-signup.md).
 Schedule::call(fn () => OrganizationRequest::expireDue())->dailyAt('04:50')->name('clauth:org-requests-expire')->withoutOverlapping();
+
+// CLBrain connector (config/clbrain.php): each mapped organization's events to its brain. Off when CLBRAIN_URL is unset.
+if (trim((string) config('clbrain.url_template', '')) !== '') {
+    Schedule::command('clbrain:orgs send')->everyMinute()->withoutOverlapping()->runInBackground();
+    Schedule::command('clbrain:orgs stuck')->dailyAt('07:00');
+    Schedule::command('clbrain:orgs prune')->weekly();
+}

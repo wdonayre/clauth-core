@@ -64,7 +64,7 @@ class Organization extends Model
 
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class)->withPivot('role', 'joined_at', 'external_id', 'deactivated_at');
+        return $this->belongsToMany(User::class)->using(OrganizationMember::class)->withPivot('role', 'joined_at', 'external_id', 'deactivated_at');
     }
 
     public function teams(): HasMany

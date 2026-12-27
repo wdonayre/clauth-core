@@ -43,6 +43,7 @@ class Installations
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             Audit::log('app.installed', 'app', $app, after: ['org' => $org->slug], appId: $app->id, orgId: $org->id);
+            BrainFeed::app($app, $org, true);
 
             return 'active';
         }
@@ -65,6 +66,7 @@ class Installations
         DB::table('app_installations')->where('app_id', $app->id)->where('organization_id', $org->id)
             ->update(['status' => 'active', 'approved_by' => $actor->id, 'approved_at' => now(), 'updated_at' => now()]);
         Audit::log('app.installed', 'app', $app, after: ['org' => $org->slug, 'approved_request' => true], appId: $app->id, orgId: $org->id);
+        BrainFeed::app($app, $org, true);
     }
 
     /** Remove (or decline) an installation; its grants go and those people are signed out of the app. */
@@ -86,6 +88,9 @@ class Installations
         DB::table('grant_overrides')->where('app_id', $app->id)->where('organization_id', $org->id)->delete();
         DB::table('app_installations')->where('app_id', $app->id)->where('organization_id', $org->id)->delete();
         Audit::log($was === 'active' ? 'app.uninstalled' : 'app.install_declined', 'app', $app, before: ['org' => $org->slug], appId: $app->id, orgId: $org->id);
+        if ($was === 'active') {
+            BrainFeed::app($app, $org, false);
+        }
     }
 
     /** Bring an app's active installations in line with $orgIds (only organizations $actor may change). */

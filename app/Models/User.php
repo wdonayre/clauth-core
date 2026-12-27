@@ -52,7 +52,7 @@ class User extends Authenticatable
 
     public function organizations(): BelongsToMany
     {
-        return $this->belongsToMany(Organization::class)->withPivot('role', 'joined_at', 'external_id', 'deactivated_at');
+        return $this->belongsToMany(Organization::class)->using(OrganizationMember::class)->withPivot('role', 'joined_at', 'external_id', 'deactivated_at');
     }
 
     public function grants(): HasMany

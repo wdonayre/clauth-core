@@ -1,0 +1,18 @@
+{
+  "name": "clbrain/php",
+  "description": "Send an app's events to a CLBrain brain: outbox in the app's own database, signed sends, retries.",
+  "type": "library",
+  "license": "MIT",
+  "version": "0.2.1",
+  "require": {
+    "php": "^8.2",
+    "ext-pdo": "*",
+    "ext-json": "*",
+    "ext-curl": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "CLBrain\\": "src/"
+    }
+  }
+}

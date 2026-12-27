@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b2ab96a8f7737f8b7ba3f02e036da190",
+    "content-hash": "b04bad5c7e3c37934244b9252895051f",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -194,6 +194,85 @@
                 }
             ],
             "time": "2026-09-06T14:11:38+00:00"
+        },
+        {
+            "name": "clbrain/laravel",
+            "version": "0.2.1",
+            "dist": {
+                "type": "path",
+                "url": "packages/clbrain/laravel",
+                "reference": "8582573f40c027327e5f13e3841b7c530d7c0ffe"
+            },
+            "require": {
+                "clbrain/php": "^0.2.1",
+                "illuminate/console": "^11.0|^12.0|^13.0",
+                "illuminate/database": "^11.0|^12.0|^13.0",
+                "illuminate/queue": "^11.0|^12.0|^13.0",
+                "illuminate/support": "^11.0|^12.0|^13.0",
+                "php": "^8.2"
+            },
+            "require-dev": {
+                "orchestra/testbench": "^9.0|^10.0",
+                "phpunit/phpunit": "^11.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "CLBrain\\Laravel\\ClbrainServiceProvider"
+                    ],
+                    "aliases": {
+                        "Brain": "CLBrain\\Laravel\\Facades\\Brain"
+                    }
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "CLBrain\\Laravel\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "CLBrain\\Laravel\\Tests\\": "tests/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Send a Laravel app's events to its organization's CLBrain brain: outbox in the app's own database (same transaction), queued or scheduled signed sends, retries.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "clbrain/php",
+            "version": "0.2.1",
+            "dist": {
+                "type": "path",
+                "url": "packages/clbrain/php",
+                "reference": "496f869f41f35adaf5ea2f4150c23f53878b55d7"
+            },
+            "require": {
+                "ext-curl": "*",
+                "ext-json": "*",
+                "ext-pdo": "*",
+                "php": "^8.2"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "CLBrain\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Send an app's events to a CLBrain brain: outbox in the app's own database, signed sends, retries.",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "dasprid/enum",

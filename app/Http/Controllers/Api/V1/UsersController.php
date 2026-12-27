@@ -64,7 +64,7 @@ class UsersController
         foreach ($u->organizations as $org) {
             Access::forgetMember($u, $org);
         }
-        $u->organizations()->detach();
+        $u->organizations()->detach($u->organizations()->pluck('organizations.id')->all()); // ids: fires the leave events
         $u->socialIdentities()->delete();
         $email = $u->email;
         $u->forceFill(['email' => 'deleted+'.$u->id.'@deleted.invalid', 'name' => 'Deleted user', 'phone' => null, 'password' => null,
