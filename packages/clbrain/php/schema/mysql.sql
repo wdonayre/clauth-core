@@ -2,7 +2,7 @@
 -- Times are UTC. Delivered rows are kept 30 days (Outbox::prune) for count checks.
 CREATE TABLE IF NOT EXISTS clbrain_outbox (
     id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    brain       VARCHAR(64) NULL,
+    brain       VARCHAR(63) NULL,
     external_id VARCHAR(200) NOT NULL,
     body        MEDIUMTEXT NOT NULL,
     status      VARCHAR(10) NOT NULL DEFAULT 'pending',
@@ -12,5 +12,6 @@ CREATE TABLE IF NOT EXISTS clbrain_outbox (
     created_at  DATETIME NOT NULL,
     sent_at     DATETIME NULL,
     UNIQUE KEY uq_clbrain_outbox_ext (external_id),
-    KEY idx_clbrain_outbox_due (status, next_at)
+    KEY idx_clbrain_outbox_due (status, next_at),
+    KEY idx_clbrain_outbox_brain (brain, status, next_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

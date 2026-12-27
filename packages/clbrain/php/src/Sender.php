@@ -22,6 +22,9 @@ use PDO;
  * Settings from the environment (or the array given): CLBRAIN_URL, CLBRAIN_SOURCE,
  * CLBRAIN_SECRET, CLBRAIN_ENABLED (false = keep queueing, send nothing), CLBRAIN_BRAIN (optional:
  * only this brain's rows of a shared outbox).
+ *
+ * `$brain` (0.2.1): only that brain's rows (Outbox scoped to an org slug), for apps that feed
+ * several brains; the caller passes that brain's URL and secret in `$env` / `$client`.
  */
 final class Sender
 {
@@ -39,13 +42,13 @@ final class Sender
     }
 
     /** @param list<string> $argv */
-    public static function main(PDO $pdo, array $argv, ?array $env = null, ?Client $client = null, $out = null): int
+    public static function main(PDO $pdo, array $argv, ?array $env = null, ?Client $client = null, $out = null, ?string $brain = null): int
     {
         $out ??= STDOUT;
         $say = fn (string $s) => fwrite($out, $s . "\n");
-        // CLBRAIN_BRAIN (0.2.1): only this brain's rows of a shared outbox (see Outbox::__construct).
-        $brain = (string) ($env['CLBRAIN_BRAIN'] ?? getenv('CLBRAIN_BRAIN') ?: '');
-        $box = new Outbox($pdo, Outbox::TABLE, $brain === '' ? null : $brain);
+        // A brain passed in, else CLBRAIN_BRAIN: only that brain's rows of a shared outbox.
+        $brain ??= ((string) ($env['CLBRAIN_BRAIN'] ?? getenv('CLBRAIN_BRAIN') ?: '')) ?: null;
+        $box = new Outbox($pdo, Outbox::TABLE, $brain);
         $cmd = $argv[1] ?? 'send';
 
         switch ($cmd) {

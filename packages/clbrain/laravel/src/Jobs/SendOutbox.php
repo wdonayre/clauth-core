@@ -28,6 +28,14 @@ final class SendOutbox implements ShouldQueue, ShouldBeUnique
         if (!$brain->configured() || !$brain->enabled()) {
             return;
         }
+        if ($brain->multi()) {
+            foreach ($brain->brains() as $slug) {
+                $one = $brain->to($slug);
+                $one->outbox()->flush($one->client(), 50);
+            }
+
+            return;
+        }
         $brain->outbox()->flush($brain->client(), 50);
     }
 }

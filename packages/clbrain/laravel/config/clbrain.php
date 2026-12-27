@@ -12,6 +12,17 @@ return [
     // Where events go. Empty = the app has no brain: Brain::record() does nothing at all.
     'url' => env('CLBRAIN_URL', ''),
 
+    // Several brains (0.2.1), for an app that serves several organizations. Leave empty for one
+    // brain. With brains listed, `url` is the brain server (http://127.0.0.1:8787) and each
+    // brain's events go to <url>/v1/orgs/<slug>/events (or its own 'url'), signed with its own
+    // secret. A brain without a secret sends and records nothing.
+    //   'brains' => ['cakes-by-grace' => ['secret' => env('CLBRAIN_SECRET_CAKES_BY_GRACE'), 'source' => 'xpenses']],
+    'brains' => [],
+
+    // The app's own organization ids => brain slug. Brain::forOrg($id) records to that brain;
+    // an id not listed records nothing.
+    'orgs' => [],
+
     // This app's source name, as registered in the brain (lowercase, numbers, dashes).
     'source' => env('CLBRAIN_SOURCE', ''),
 
@@ -19,8 +30,8 @@ return [
     'secret' => env('CLBRAIN_SECRET', ''),
 
     // Optional (0.2.1): the brain this app's rows belong to, when one outbox table feeds several
-    // brains (an app serving several organizations builds one Brain per organization with this
-    // set). Empty = one brain per app, every row goes to `url`.
+    // brains and the app builds its own Brain per organization with this set (Clauth does).
+    // Most apps use `brains` + `orgs` above instead. Empty = one brain per app.
     'brain' => env('CLBRAIN_BRAIN', ''),
 
     // false = events still go into the outbox, nothing is sent.

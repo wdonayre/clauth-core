@@ -28,6 +28,12 @@ use Illuminate\Support\Facades\Log;
  * The event is a row in `clbrain_outbox` on the app's own connection, so it commits or rolls
  * back with the order. record() never throws and never blocks on the brain: sending is the
  * scheduler's (or a queued job's) work.
+ *
+ * Several brains (0.2.1): an app that serves several organizations lists them in config
+ * `brains` (slug => secret, source, url) and maps its own organization ids to them in `orgs`.
+ * Then `url` is the brain server (e.g. http://127.0.0.1:8787) and events are recorded through
+ * a scoped Brain: `Brain::forOrg($org->id)->record(...)` or `Brain::to('cakes-by-grace')`.
+ * An org not in `orgs`, or a brain without a secret, writes nothing.
  */
 final class Brain
 {
@@ -54,14 +60,52 @@ final class Brain
     }
 
     /**
-     * The brain this instance writes and sends for, when one outbox table feeds several brains
-     * (config `brain`, 0.2.1; e.g. Clauth, one brain per organization). null = one brain per app.
+     * The Brain for one brain of a several-brains app (config `brains`). Its URL is the brain's
+     * own `url`, or `<url>/v1/orgs/<slug>/events`. Unknown slug or no secret = a Brain that is
+     * not configured, so record() on it does nothing.
      */
+    public function to(string $slug): self
+    {
+        $b = $this->config['brains'][$slug] ?? null;
+        $base = rtrim(trim((string) ($this->config['url'] ?? '')), '/');
+        $secret = (string) ($b['secret'] ?? '');
+        $url = (string) ($b['url'] ?? '') ?: ($base === '' ? '' : "{$base}/v1/orgs/{$slug}/events");
+        $config = ['brains' => [], 'orgs' => [], 'brain' => $slug,
+            'url' => ($b && $secret !== '') ? $url : '', 'secret' => $secret,
+            'source' => (string) ($b['source'] ?? '') ?: $this->source()] + $this->config;
+        $scoped = new self($this->db, $config);
+        $scoped->transport = $this->transport;
+        $scoped->readTransport = $this->readTransport;
+
+        return $scoped;
+    }
+
+    /** The Brain for one of the app's organizations (config `orgs`: org id => brain slug); unmapped = not configured. */
+    public function forOrg(int|string|null $orgId): self
+    {
+        $slug = $orgId === null ? null : ($this->config['orgs'][(string) $orgId] ?? $this->config['orgs'][$orgId] ?? null);
+
+        return $this->to($slug ? (string) $slug : '');
+    }
+
+    /** The brain this Brain is scoped to (to()/forOrg()); null for the app-wide one. */
     public function brain(): ?string
     {
         $b = trim((string) ($this->config['brain'] ?? ''));
 
         return $b === '' ? null : $b;
+    }
+
+    /** Several-brains mode: config `brains` lists brains. */
+    public function multi(): bool
+    {
+        return !empty($this->config['brains']);
+    }
+
+    /** The slugs in config `brains` that can send (secret set and a URL). */
+    public function brains(): array
+    {
+        return array_values(array_filter(array_keys($this->config['brains'] ?? []), fn ($s) => $this->to((string) $s)->configured()));
     }
 
     public function source(): string
@@ -101,6 +145,11 @@ final class Brain
         if (!$this->configured() || !$this->wants($type)) {
             return false;
         }
+        if ($this->multi() && $this->brain() === null) {
+            Log::warning("clbrain: event {$externalId} not queued: this app has several brains; record through Brain::forOrg() or Brain::to()");
+
+            return false;
+        }
         try {
             $event = Event::make($this->source(), $externalId, $text, $time, $thread, $author, $refs, $attachments);
         } catch (\InvalidArgumentException $e) {
@@ -121,14 +170,14 @@ final class Brain
         try {
             Event::check($event);
             $now = gmdate('Y-m-d H:i:s');
-            $row = array_filter(['brain' => $this->brain()]) + [
+            $row = [
                 'external_id' => $event['external_id'],
                 'body'        => json_encode($event, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
                 'status'      => 'pending',
                 'attempts'    => 0,
                 'next_at'     => $now,
                 'created_at'  => $now,
-            ];
+            ] + ($this->brain() !== null ? ['brain' => $this->brain()] : []);
             $conn = $this->connection();
             // insertOrIgnore: the same event recorded twice (a retried request) is already queued.
             // Inside the app's transaction it runs in a savepoint, so a failed insert can't abort

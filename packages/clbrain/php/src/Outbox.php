@@ -19,17 +19,18 @@ use PDO;
  * Times in the table are UTC (`Y-m-d H:i:s`), whatever the app's time zone.
  * Works on MySQL/MariaDB and SQLite. On Postgres a failed insert aborts the surrounding
  * transaction, so there record() must run in a savepoint (not handled here yet).
+ *
+ * One app, several brains (0.2.1): an app that serves several organizations (Xpenses: one
+ * brain per company) gives each Outbox a `brain` (the brain's org slug). Its rows carry that
+ * slug in the `brain` column and flush/stats/stuck only see them, so each brain's rows go to
+ * its own URL with its own secret. Without a brain the Outbox is the whole table, as before,
+ * and never names the column (tables made before 0.2.1 keep working).
  */
 final class Outbox
 {
     public const TABLE = 'clbrain_outbox';
     private const MAX_BACKOFF_S = 3600;
 
-    /**
-     * `brain` (0.2.1, added for apps that serve several organizations, e.g. Clauth): when set, this outbox
-     * only writes, sends, counts and prunes rows whose `brain` column equals it, so one table can feed
-     * several brains, each sent with its own URL and secret. null = the whole table (one brain per app).
-     */
     public function __construct(
         private readonly PDO $pdo,
         private readonly string $table = self::TABLE,
@@ -37,7 +38,13 @@ final class Outbox
     ) {
     }
 
-    /** SQL ` AND brain = ?` + its parameter when this outbox is scoped to one brain. */
+    /** The brain (org slug) this outbox is scoped to; null = the whole table. */
+    public function brain(): ?string
+    {
+        return $this->brain;
+    }
+
+    /** `AND brain = ?` and its value when scoped, nothing otherwise. */
     private function scope(): array
     {
         return $this->brain === null ? ['', []] : [' AND brain = ?', [$this->brain]];
@@ -107,12 +114,12 @@ final class Outbox
         $frozen = $now !== null;
         $now ??= time();
         $out = ['sent' => 0, 'duplicate' => 0, 'retry' => 0, 'failed' => 0, 'stopped' => false];
-        [$and, $p] = $this->scope();
+        [$and, $args] = $this->scope();
         $stmt = $this->pdo->prepare(
             "SELECT id, external_id, body, attempts FROM {$this->table}
               WHERE status = 'pending' AND next_at <= ?{$and} ORDER BY id LIMIT " . max(1, $limit)
         );
-        $stmt->execute([gmdate('Y-m-d H:i:s', $now), ...$p]);
+        $stmt->execute([gmdate('Y-m-d H:i:s', $now), ...$args]);
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
             if (!$frozen) {
                 $now = time();
@@ -162,15 +169,15 @@ final class Outbox
     public function stats(): array
     {
         $out = ['pending' => 0, 'sent' => 0, 'failed' => 0, 'oldest_pending' => null];
-        [$and, $p] = $this->scope();
-        $q = $this->pdo->prepare("SELECT status, COUNT(*) AS n FROM {$this->table} WHERE 1 = 1{$and} GROUP BY status");
-        $q->execute($p);
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        [$and, $args] = $this->scope();
+        $counts = $this->pdo->prepare("SELECT status, COUNT(*) AS n FROM {$this->table} WHERE 1 = 1{$and} GROUP BY status");
+        $counts->execute($args);
+        foreach ($counts->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $out[$r['status']] = (int) $r['n'];
         }
-        $q = $this->pdo->prepare("SELECT MIN(created_at) FROM {$this->table} WHERE status = 'pending'{$and}");
-        $q->execute($p);
-        $out['oldest_pending'] = $q->fetchColumn() ?: null;
+        $oldest = $this->pdo->prepare("SELECT MIN(created_at) FROM {$this->table} WHERE status = 'pending'{$and}");
+        $oldest->execute($args);
+        $out['oldest_pending'] = $oldest->fetchColumn() ?: null;
 
         return $out;
     }
@@ -184,12 +191,12 @@ final class Outbox
     public function stuck(int $hours = 24, ?int $now = null): array
     {
         $cut = gmdate('Y-m-d H:i:s', ($now ?? time()) - $hours * 3600);
-        [$and, $p] = $this->scope();
+        [$and, $args] = $this->scope();
         $stmt = $this->pdo->prepare(
             "SELECT id, external_id, status, attempts, last_error, created_at FROM {$this->table}
               WHERE ((status = 'pending' AND created_at < ?) OR status = 'failed'){$and} ORDER BY id"
         );
-        $stmt->execute([$cut, ...$p]);
+        $stmt->execute([$cut, ...$args]);
 
         return array_map(fn ($r) => ['id' => (int) $r['id'], 'attempts' => (int) $r['attempts']] + $r, $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
@@ -208,9 +215,9 @@ final class Outbox
     /** Deletes delivered rows older than `days` (kept a while so outbox and brain counts can be compared). */
     public function prune(int $days = 30, ?int $now = null): int
     {
-        [$and, $p] = $this->scope();
+        [$and, $args] = $this->scope();
         $stmt = $this->pdo->prepare("DELETE FROM {$this->table} WHERE status = 'sent' AND sent_at < ?{$and}");
-        $stmt->execute([gmdate('Y-m-d H:i:s', ($now ?? time()) - $days * 86400), ...$p]);
+        $stmt->execute([gmdate('Y-m-d H:i:s', ($now ?? time()) - $days * 86400), ...$args]);
 
         return $stmt->rowCount();
     }

@@ -13,18 +13,12 @@ return new class extends Migration {
 
     public function up(): void
     {
-        $schema = Schema::connection($this->getConnection());
-        if ($schema->hasTable('clbrain_outbox')) {
-            // an app that ran clbrain/php's SQL by hand already has it; 0.2.1 adds `brain`
-            if (!$schema->hasColumn('clbrain_outbox', 'brain')) {
-                $schema->table('clbrain_outbox', fn (Blueprint $t) => $t->string('brain', 64)->nullable()->after('id'));
-            }
-
-            return;
+        if (Schema::connection($this->getConnection())->hasTable('clbrain_outbox')) {
+            return; // an app that ran clbrain/php's SQL by hand already has it
         }
         Schema::connection($this->getConnection())->create('clbrain_outbox', function (Blueprint $t) {
             $t->id();
-            $t->string('brain', 64)->nullable(); // 0.2.1: which brain, when one table feeds several
+            $t->string('brain', 63)->nullable(); // 0.2.1: which brain, when one table feeds several
             $t->string('external_id', 200)->unique();
             $t->mediumText('body');
             $t->string('status', 10)->default('pending');
@@ -34,6 +28,7 @@ return new class extends Migration {
             $t->dateTime('created_at');
             $t->dateTime('sent_at')->nullable();
             $t->index(['status', 'next_at'], 'idx_clbrain_outbox_due');
+            $t->index(['brain', 'status', 'next_at'], 'idx_clbrain_outbox_brain');
         });
     }
 

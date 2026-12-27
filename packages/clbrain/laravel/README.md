@@ -25,7 +25,7 @@ Until it is on Packagist, copy `connectors/php` and `connectors/laravel` into th
   { "type": "path", "url": "packages/clbrain/php" },
   { "type": "path", "url": "packages/clbrain/laravel" }
 ],
-"require": { "clbrain/laravel": "^0.1" }
+"require": { "clbrain/laravel": "^0.2.1" }
 ```
 
 Then `composer update clbrain/laravel`, `php artisan migrate`, and in `.env`:
@@ -62,6 +62,26 @@ DB::transaction(function () use ($order) {
   `config('clbrain.links')`.
 - Write events in plain words a person would understand, never internal event names, whole
   rows, totals or balances the brain would have to add up (SPEC §11.3).
+
+### Several brains (0.2.1)
+
+An app that holds several organizations (Xpenses, Clauth, Commy, CebPOS) sends each one's
+events to that organization's brain, from one outbox table (`brain` column):
+
+```php
+// config/clbrain.php
+'url'    => env('CLBRAIN_URL'),   // the brain server, e.g. http://127.0.0.1:8787
+'brains' => ['cakes-by-grace' => ['secret' => env('CLBRAIN_SECRET_CAKES_BY_GRACE')]],
+'orgs'   => ['7' => 'cakes-by-grace'],   // the app's organization id => brain slug
+
+Brain::forOrg($expense->organization_id)->record('expense.approved', ...);   // or Brain::to('cakes-by-grace')
+```
+
+Each brain posts to `<url>/v1/orgs/<slug>/events` (or its own `url`) with its own secret.
+An unmapped org or a brain without a secret writes nothing. Alternatively build one Brain per
+organization with config `brain` (`CLBRAIN_BRAIN`) set. `php artisan clbrain send|status|stuck`
+runs once per brain; `--brain=<slug>` for one. Migration `…000002` adds the column to an outbox
+made before 0.2.1.
 
 ## Commands
 

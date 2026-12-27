@@ -12,3 +12,4 @@ CREATE TABLE IF NOT EXISTS clbrain_outbox (
     sent_at     TEXT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_clbrain_outbox_due ON clbrain_outbox (status, next_at);
+CREATE INDEX IF NOT EXISTS idx_clbrain_outbox_brain ON clbrain_outbox (brain, status, next_at);
