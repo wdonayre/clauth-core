@@ -117,8 +117,10 @@ Scheduled when `CLBRAIN_URL` is set: send every minute, stuck daily 07:00, prune
 - Nothing is written for an organization: its slug or id isn't in `CLBRAIN_ORGS` (nor sent by a setup call), or config is cached (`php artisan optimize` after editing `.env`).
 - Changes made straight in the database (or a whole organization deleted for good) send nothing; only changes through Clauth do.
 
-- `/clbrain/setup` answers 404: `CLBRAIN_SETUP_KEY` missing or shorter than 32 characters, or config cached before it
-  was added (`php artisan optimize`). 401 is the right answer for an unsigned request.
+- `/clbrain/setup` answers 404: `CLBRAIN_SETUP_KEY` missing or shorter than 32 characters, or the route cache was
+  built before it was added. `php artisan optimize` alone was not enough on h1 (2026-12-29): run
+  `php artisan route:clear && php artisan route:cache` as the site user, then reload PHP-FPM.
+  401 is the right answer for an unsigned request.
 - The Platform tab says the setup call is refused (401, bad signature): the key in `.env` and the one in the brain
   server differ; run `clbrain platform link clauth --url https://app.helloclauth.com` again and replace the line.
 - Platform tab shows no version for Clauth: no heartbeat yet, because nothing sends while the connector is off.
