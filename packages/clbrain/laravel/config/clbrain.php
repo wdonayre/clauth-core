@@ -7,6 +7,7 @@
  *   CLBRAIN_SOURCE=commy
  *   CLBRAIN_SECRET=...            (from `clbrain source add commy --org <org-slug>`)
  *   CLBRAIN_ENABLED=true          (false = keep queueing, send nothing; on again catches up)
+ *   CLBRAIN_SETUP_KEY=...         (0.3.0, optional: the Platform tab then sends the lines above itself)
  */
 return [
     // Where events go. Empty = the app has no brain: Brain::record() does nothing at all.
@@ -60,6 +61,14 @@ return [
     'schedule' => env('CLBRAIN_SCHEDULE', true),
     'send_after_commit' => env('CLBRAIN_SEND_AFTER_COMMIT', false),
     'queue' => env('CLBRAIN_QUEUE'),
+
+    // 0.3.0 setup call: with a key (from `clbrain platform link <app>` on the brain server), the CLBrain
+    // Platform tab can send this app its settings (POST /clbrain/setup, kept in `clbrain_settings`) and
+    // list its accounts (GET /clbrain/accounts; tell it how with Brain::accountsUsing()). Empty = off.
+    'setup_key' => env('CLBRAIN_SETUP_KEY', ''),
+
+    // Heartbeat every 15 minutes from `clbrain send`: package version and outbox counts (0.3.0).
+    'heartbeat' => env('CLBRAIN_HEARTBEAT', true),
 
     // Seconds a read question (Brain::about(), page(), …) may take before it gives up.
     'read_timeout' => 10,

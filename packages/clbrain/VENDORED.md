@@ -1,7 +1,7 @@
 # Vendored CLBrain connectors
 
-Copy of `connectors/php` and `connectors/laravel` (package version 0.2.1) from the CLBrain repo
-(wdonayre/clbrain) at commit f2a2bad (CLBrain v0.6.0), unchanged except that the packages' own
+Copy of `connectors/php` and `connectors/laravel` (package version 0.3.0) from the CLBrain repo
+(wdonayre/clbrain) at CLBrain v0.13.0 (340231b), unchanged except that the packages' own
 tests are left out. Installed through Composer path repositories (`composer.json`) until the
 packages are on Packagist. Upgrade by copying those two folders again, then
 `composer update clbrain/php clbrain/laravel`.

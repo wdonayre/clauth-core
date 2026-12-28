@@ -6,7 +6,8 @@
  * builds one Brain per mapped organization and the outbox's `brain` column keeps their rows apart.
  *
  *   CLBRAIN_URL=http://127.0.0.1:8787/v1/orgs/{brain}/events   (empty = off: nothing is written or sent)
- *   CLBRAIN_ORGS=<clauth org id>=<brain slug>,...               (unmapped organizations write nothing)
+ *   CLBRAIN_ORGS=<clauth org slug or id>=<brain slug>,...       (unmapped organizations write nothing)
+ *   CLBRAIN_SETUP_KEY=...                                      (0.3.0: lets the CLBrain Platform tab send these settings itself)
  *   CLBRAIN_SECRET_<BRAIN_SLUG>=...                            (per brain, from `clbrain source add clauth --org <slug>`)
  *   CLBRAIN_ENABLED=true                                       (false = keep queueing, send nothing)
  *
@@ -36,7 +37,8 @@ return [
     // (http://127.0.0.1:8787) gets /v1/orgs/{brain}/events added. Empty = the connector is off.
     'url_template' => env('CLBRAIN_URL', ''),
 
-    // Clauth organization id => brain slug. Only these organizations feed a brain.
+    // Clauth organization slug (or id) => brain slug. Only these organizations feed a brain. A setup call
+    // from the CLBrain Platform tab adds its organizations here too (laid over by the package, see BrainFeed).
     'orgs' => $orgs,
 
     // Brain slug => this source's signing secret in that brain. Never commit them.
@@ -57,6 +59,16 @@ return [
     ],
 
     'links' => [],
+
+    // 0.3.0 setup call (POST /clbrain/setup, GET /clbrain/accounts): only with a key of 32+ characters, from
+    // `clbrain platform link clauth --url <Clauth URL>` on the brain server. Empty = no setup routes.
+    'setup_key' => env('CLBRAIN_SETUP_KEY', ''),
+
+    // Several-brains shape a setup call fills (brain slug => secret/source); Clauth's own settings stay above.
+    'brains' => [],
+
+    // Heartbeat every 15 minutes from `clbrain:orgs send`: package version + outbox counts (0.3.0).
+    'heartbeat' => env('CLBRAIN_HEARTBEAT', true),
 
     // Clauth schedules its own per-brain commands (routes/console.php: clbrain:orgs), not the package's.
     'schedule' => false,

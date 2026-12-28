@@ -44,6 +44,18 @@ nothing; turning it back on catches up).
 Write events in plain words a person would understand, never internal event names or whole
 records (SPEC §11.3: "sales order raised directly" read as "not from a quote").
 
+## 0.3.0: heartbeat, paused brains, setup call
+
+- **Heartbeat.** `send` posts `{package, version, outbox: {pending, failed, last_sent}}` to the brain's
+  `…/heartbeat` at most every 15 minutes, so the Platform tab shows which version each app runs.
+  `CLBRAIN_HEARTBEAT=off` stops it. Old brains answer 404; that is ignored.
+- **Paused brain.** A 423 (the app is paused on the Platform tab) holds every event and tries again a
+  minute later without counting a failed try, so resuming sends everything at once.
+- **Setup call.** `CLBrain\Setup::handle($key, $method, $path, $body, $ts, $sig, $save, $accounts)` checks
+  a request signed with the app's `CLBRAIN_SETUP_KEY` and either saves the settings the Platform tab sent
+  (`POST /clbrain/setup`: `{brain, url, source, secret, accounts, enabled}`) or lists the app's accounts
+  (`GET /clbrain/accounts`). Wire it to the app's own route and keep the settings where the app keeps its config.
+
 ## Tests
 
 `php connectors/php/tests/run.php` (unit, SQLite + fake transport) and

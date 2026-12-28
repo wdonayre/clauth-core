@@ -21,7 +21,7 @@ use PDO;
  *
  * Settings from the environment (or the array given): CLBRAIN_URL, CLBRAIN_SOURCE,
  * CLBRAIN_SECRET, CLBRAIN_ENABLED (false = keep queueing, send nothing), CLBRAIN_BRAIN (optional:
- * only this brain's rows of a shared outbox).
+ * only this brain's rows of a shared outbox), CLBRAIN_HEARTBEAT (off = no heartbeat, 0.3.0).
  *
  * `$brain` (0.2.1): only that brain's rows (Outbox scoped to an org slug), for apps that feed
  * several brains; the caller passes that brain's URL and secret in `$env` / `$client`.
@@ -41,6 +41,37 @@ final class Sender
         return (string) ($env['CLBRAIN_URL'] ?? getenv('CLBRAIN_URL') ?: '') !== '';
     }
 
+    /** Seconds between heartbeats (0.3.0). */
+    public const BEAT_EVERY_S = 900;
+
+    /**
+     * Sends a heartbeat at most every 15 minutes (a stamp file next to the lock): package, version and
+     * outbox counts, so the brain's Platform tab sees which version runs and whether events pile up.
+     * Never fails the send. CLBRAIN_PACKAGE / CLBRAIN_PACKAGE_VERSION let clbrain/laravel name itself.
+     */
+    private static function beat(Outbox $box, Client $client, ?array $env, ?string $brain, string $src, string $who, bool $sent): void
+    {
+        if (in_array(strtolower((string) ($env['CLBRAIN_HEARTBEAT'] ?? getenv('CLBRAIN_HEARTBEAT') ?: 'on')), ['0', 'false', 'off', 'no'], true)) {
+            return;
+        }
+        try {
+            $stamp = sys_get_temp_dir() . '/clbrain-beat-' . md5((string) ($env['CLBRAIN_URL'] ?? getenv('CLBRAIN_URL')) . '|' . $brain . '|' . $src . '|' . $who);
+            $last = is_file($stamp) ? (int) @file_get_contents($stamp) : 0;
+            if (time() - $last < self::BEAT_EVERY_S) {
+                return;
+            }
+            @file_put_contents($stamp, (string) time());
+            $s = $box->stats();
+            $client->heartbeat([
+                'package' => (string) ($env['CLBRAIN_PACKAGE'] ?? '') ?: 'clbrain/php',
+                'version' => (string) ($env['CLBRAIN_PACKAGE_VERSION'] ?? '') ?: Client::VERSION,
+                'outbox'  => ['pending' => (int) $s['pending'], 'failed' => (int) $s['failed'], 'last_sent' => $s['last_sent'] ?? null],
+            ]);
+        } catch (\Throwable) {
+            // A heartbeat is only a report.
+        }
+    }
+
     /** @param list<string> $argv */
     public static function main(PDO $pdo, array $argv, ?array $env = null, ?Client $client = null, $out = null, ?string $brain = null): int
     {
@@ -58,7 +89,11 @@ final class Sender
                     return 0;
                 }
                 // One sender at a time, or two cron runs would post the same rows.
-                $lock = fopen(sys_get_temp_dir() . '/clbrain-send-' . md5((string) ($env['CLBRAIN_URL'] ?? getenv('CLBRAIN_URL')) . '|' . $brain) . '.lock', 'c');
+                // Keyed by brain URL, source and OS user: two apps on one server feeding the same brain (Commy +
+                // Messenger) each get their own lock file (one app could not open the other's file).
+                $who = function_exists('posix_geteuid') ? (string) posix_geteuid() : get_current_user();
+                $src = (string) ($env['CLBRAIN_SOURCE'] ?? getenv('CLBRAIN_SOURCE'));
+                $lock = fopen(sys_get_temp_dir() . '/clbrain-send-' . md5((string) ($env['CLBRAIN_URL'] ?? getenv('CLBRAIN_URL')) . '|' . $brain . '|' . $src . '|' . $who) . '.lock', 'c');
                 if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
                     $say('clbrain: another sender is running.');
                     return 0;
@@ -72,6 +107,7 @@ final class Sender
                     }
                     $more = !$r['stopped'] && $r['sent'] + $r['duplicate'] + $r['failed'] === 100;
                 } while ($more);
+                self::beat($box, $client, $env, $brain, $src, $who, $total['sent'] > 0);
                 flock($lock, LOCK_UN);
                 if (array_sum($total) > 0) {
                     $say(sprintf('clbrain: %d sent, %d already there, %d to retry, %d refused%s',

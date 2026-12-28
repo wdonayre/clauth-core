@@ -33,6 +33,8 @@ class AppServiceProvider extends ServiceProvider
         // CLBrain connector (config/clbrain.php): membership and organization changes for mapped organizations' brains.
         \App\Models\OrganizationMember::observe(\App\Observers\OrganizationMemberObserver::class);
         \App\Models\Organization::observe(\App\Observers\OrganizationObserver::class);
+        // clbrain/laravel 0.3.0 setup call: organizations for the CLBrain Platform tab's picker (id = slug).
+        \CLBrain\Laravel\Brain::accountsUsing(fn () => \App\Services\BrainFeed::accounts());
         if (str_starts_with(config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }

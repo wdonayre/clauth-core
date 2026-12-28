@@ -16,6 +16,9 @@ namespace CLBrain;
  */
 final class Client
 {
+    /** This package's version, sent in heartbeats (clbrain/php). */
+    public const VERSION = '0.3.0';
+
     /** @var (callable(string,array,string):array{0:int,1:string})|null */
     private $transport;
 
@@ -73,10 +76,33 @@ final class Client
         return ['status' => $status, 'body' => is_array($decoded) ? $decoded : null, 'raw' => $raw];
     }
 
-    /** @return array{0:int,1:string} */
-    private function curl(array $headers, string $body): array
+    /**
+     * Heartbeat (0.3.0): package version + outbox counts, signed like an event, to the brain's
+     * `…/heartbeat` (the events URL with `/events` swapped). Old brains answer 404; that is fine.
+     *
+     * @return array{status:int, body:array<string,mixed>|null, raw:string}
+     */
+    public function heartbeat(array $info, ?int $now = null): array
     {
-        $ch = curl_init($this->url);
+        $url = preg_replace('#/events$#', '/heartbeat', $this->url);
+        $body = json_encode($info, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $ts = $now ?? time();
+        $headers = [
+            'Content-Type: application/json',
+            'X-CLBrain-Source: ' . $this->source,
+            'X-CLBrain-Timestamp: ' . $ts,
+            'X-CLBrain-Signature: ' . self::sign($this->secret, $ts, $body),
+        ];
+        [$status, $raw] = $this->transport ? ($this->transport)($url, $headers, $body) : $this->curl($headers, $body, $url);
+        $decoded = json_decode($raw, true);
+
+        return ['status' => $status, 'body' => is_array($decoded) ? $decoded : null, 'raw' => $raw];
+    }
+
+    /** @return array{0:int,1:string} */
+    private function curl(array $headers, string $body, ?string $url = null): array
+    {
+        $ch = curl_init($url ?? $this->url);
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => $body,

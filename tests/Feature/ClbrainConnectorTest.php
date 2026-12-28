@@ -200,6 +200,13 @@ class ClbrainConnectorTest extends ClauthTestCase
         $this->artisan('clbrain:orgs send')->assertExitCode(0);
 
         $this->assertSame(0, DB::table('clbrain_outbox')->where('status', '!=', 'sent')->count());
+        // 0.3.0 heartbeats (at most one per brain every 15 min; a stamp file in the temp folder) go to /heartbeat.
+        $beats = array_filter($posts, fn ($p) => str_ends_with($p['url'], '/heartbeat'));
+        foreach ($beats as $p) {
+            $this->assertMatchesRegularExpression('#^http://brain\.test/v1/orgs/(cakes-by-grace|alab-apparel)/heartbeat$#', $p['url']);
+            $this->assertSame(['package' => 'clbrain/laravel', 'version' => '0.3.0'], array_intersect_key(json_decode($p['body'], true), ['package' => 1, 'version' => 1]));
+        }
+        $posts = array_values(array_filter($posts, fn ($p) => str_ends_with($p['url'], '/events')));
         $this->assertCount($this->rows()->count(), $posts);
         foreach ($posts as $p) {
             $e = json_decode($p['body'], true);

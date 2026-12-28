@@ -3,10 +3,10 @@
   "description": "Send a Laravel app's events to its organization's CLBrain brain: outbox in the app's own database (same transaction), queued or scheduled signed sends, retries.",
   "type": "library",
   "license": "MIT",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "require": {
     "php": "^8.2",
-    "clbrain/php": "^0.2.1",
+    "clbrain/php": "^0.3.0",
     "illuminate/support": "^11.0|^12.0|^13.0",
     "illuminate/database": "^11.0|^12.0|^13.0",
     "illuminate/console": "^11.0|^12.0|^13.0",

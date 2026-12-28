@@ -37,6 +37,43 @@ use Illuminate\Support\Facades\Log;
  */
 final class Brain
 {
+    /** This package's version, sent in heartbeats. */
+    public const VERSION = '0.3.0';
+
+    /** @var (callable():list<array{id:string|int,name:string,brain?:?string}>)|null */
+    private static $accountsResolver = null;
+
+    /**
+     * The app's own accounts for the CLBrain Platform tab's picker (0.3.0 `GET /clbrain/accounts`).
+     * Call once in the app's AppServiceProvider::boot(), e.g.
+     *   Brain::accountsUsing(fn () => Organization::all()->map(fn ($o) => ['id' => $o->id, 'name' => $o->name])->all());
+     */
+    public static function accountsUsing(?callable $fn): void
+    {
+        self::$accountsResolver = $fn;
+    }
+
+    /** @return list<array{id:string,name:string,brain:?string}> */
+    public static function listAccounts(): array
+    {
+        $rows = self::$accountsResolver ? (array) (self::$accountsResolver)() : [];
+        $map = (array) config('clbrain.orgs', []);
+        $one = (array) app(self::class)->accounts();
+        $brain = app(self::class)->brain() ?? (config('clbrain.setup_brains')[0] ?? null);
+
+        return array_values(array_map(fn ($a) => [
+            'id' => (string) $a['id'],
+            'name' => (string) ($a['name'] ?? $a['id']),
+            'brain' => $a['brain'] ?? ($map[(string) $a['id']] ?? (in_array((string) $a['id'], $one, true) ? $brain : null)),
+        ], $rows));
+    }
+
+    /** Accounts the Platform tab chose for this (one-brain) app; the app decides what an account is. */
+    public function accounts(): array
+    {
+        return array_values(array_map('strval', (array) ($this->config['accounts'] ?? [])));
+    }
+
     /** @var (callable(string,array,string):array{0:int,1:string})|null */
     private $transport = null;
 
@@ -345,6 +382,9 @@ final class Brain
             'CLBRAIN_SECRET'  => (string) ($this->config['secret'] ?? ''),
             'CLBRAIN_ENABLED' => $this->enabled() ? 'true' : 'false',
             'CLBRAIN_BRAIN'   => (string) $this->brain(),
+            'CLBRAIN_PACKAGE' => 'clbrain/laravel',
+            'CLBRAIN_PACKAGE_VERSION' => self::VERSION,
+            'CLBRAIN_HEARTBEAT' => ($this->config['heartbeat'] ?? true) ? 'on' : 'off',
         ];
     }
 

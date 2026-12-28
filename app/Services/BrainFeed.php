@@ -28,33 +28,108 @@ class BrainFeed
     /** @var (callable(string,array,string):array{0:int,1:string})|null */
     private static $transport = null;
 
-    public static function on(): bool
+    /**
+     * Clauth's settings with what the CLBrain Platform tab sent (0.3.0 setup call, table clbrain_settings) laid over
+     * them: resolving the package's Brain once applies them to config('clbrain'). A setup call for one brain comes back
+     * in the package's one-brain shape (url = that brain's events URL, secret, accounts = organization slugs), for
+     * several brains in its several-brains shape (url = server, brains.<slug>.secret, orgs.<slug> = brain).
+     */
+    private static function settings(): array
     {
-        return trim((string) config('clbrain.url_template', '')) !== '';
+        if (! self::$applied) {
+            self::$applied = true;
+            rescue(fn () => app(Brain::class), report: false);
+        }
+
+        return (array) config('clbrain', []);
     }
 
-    /** The brain slug of a Clauth organization, or null when it isn't mapped (or the connector is off). */
+    private static bool $applied = false;
+
+    /** @var array<string, ?string> organization id => slug */
+    private static array $slugs = [];
+
+    /** The events URL with {brain}: CLBRAIN_URL, else the brain server a setup call gave. '' = off. */
+    private static function template(): string
+    {
+        $c = self::settings();
+        $t = trim((string) ($c['url_template'] ?? ''));
+        if ($t !== '') {
+            return $t;
+        }
+        $u = rtrim(trim((string) ($c['url'] ?? '')), '/');
+
+        // One brain's events URL (one-brain shape) becomes the {brain} template; a plain server address stays as it is.
+        return (string) preg_replace('#/v1/orgs/[a-z0-9-]+/events$#', '/v1/orgs/{brain}/events', $u);
+    }
+
+    /** Organization id or slug => brain slug, from CLBRAIN_ORGS and from a setup call. */
+    private static function map(): array
+    {
+        $c = self::settings();
+        $map = (array) ($c['orgs'] ?? []);
+        $one = $c['setup_brains'][0] ?? null;
+        if ($one && empty($c['brains'])) {
+            foreach ((array) ($c['accounts'] ?? []) as $acct) {
+                $map[(string) $acct] ??= $one;
+            }
+        }
+
+        return $map;
+    }
+
+    public static function on(): bool
+    {
+        return self::template() !== '';
+    }
+
+    /** The brain slug of a Clauth organization (mapped by its id or its slug), or null when unmapped (or off). */
     public static function brainFor(?string $orgId): ?string
     {
-        return self::on() && $orgId ? (config('clbrain.orgs')[$orgId] ?? null) : null;
+        if (! self::on() || ! $orgId) {
+            return null;
+        }
+        $map = self::map();
+        if (isset($map[$orgId])) {
+            return $map[$orgId];
+        }
+        if (! array_key_exists($orgId, self::$slugs)) {
+            self::$slugs[$orgId] = Organization::withTrashed()->whereKey($orgId)->value('slug');
+        }
+
+        return self::$slugs[$orgId] !== null ? ($map[self::$slugs[$orgId]] ?? null) : null;
     }
 
     /** @return list<string> */
     public static function brains(): array
     {
-        return self::on() ? array_values(array_unique(array_values((array) config('clbrain.orgs', [])))) : [];
+        return self::on() ? array_values(array_unique(array_values(self::map()))) : [];
     }
 
     public static function url(string $brain): string
     {
-        $t = trim((string) config('clbrain.url_template', ''));
+        $t = self::template();
 
         return str_contains($t, '{brain}') ? str_replace('{brain}', $brain, $t) : rtrim($t, '/').'/v1/orgs/'.$brain.'/events';
     }
 
     public static function secret(string $brain): string
     {
-        return (string) (config('clbrain.secrets')[$brain] ?? '');
+        $c = self::settings();
+        $s = (string) ($c['secrets'][$brain] ?? '');
+        $s = $s !== '' ? $s : (string) ($c['brains'][$brain]['secret'] ?? '');
+        if ($s === '' && ($c['setup_brains'][0] ?? null) === $brain && empty($c['brains'])) {
+            $s = (string) ($c['secret'] ?? '');
+        }
+
+        return $s;
+    }
+
+    /** The organizations for the Platform tab's picker (0.3.0 GET /clbrain/accounts): id = slug, with its brain. */
+    public static function accounts(): array
+    {
+        return Organization::orderBy('name')->get(['id', 'slug', 'name'])
+            ->map(fn (Organization $o) => ['id' => $o->slug, 'name' => $o->name, 'brain' => self::brainFor($o->id)])->all();
     }
 
     /** The package's Brain for one brain slug: its URL, secret and rows. */
@@ -74,12 +149,14 @@ class BrainFeed
     public static function useTransport(?callable $transport): void
     {
         self::$transport = $transport;
-        self::$brains = [];
+        self::forget();
     }
 
     public static function forget(): void
     {
         self::$brains = [];
+        self::$slugs = [];
+        self::$applied = false;
     }
 
     /** Queue one event for $orgId's brain. False when skipped (off, unmapped, type not listed) or not written. */

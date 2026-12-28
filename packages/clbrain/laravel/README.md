@@ -83,6 +83,24 @@ organization with config `brain` (`CLBRAIN_BRAIN`) set. `php artisan clbrain sen
 runs once per brain; `--brain=<slug>` for one. Migration `…000002` adds the column to an outbox
 made before 0.2.1.
 
+## Setup call (0.3.0)
+
+With `CLBRAIN_SETUP_KEY` in `.env` (from `clbrain platform link <app> --url <base>` on the brain server),
+the CLBrain Platform tab can install the app for an organization without editing `.env`:
+
+- `POST /clbrain/setup` stores the brain's settings in table `clbrain_settings` (run `php artisan migrate`);
+  they are laid over `.env` on the next request or `clbrain send` (`.env` wins for a brain it already names).
+- `GET /clbrain/accounts` lists the app's own accounts for the picker. Tell it how, once:
+
+```php
+// AppServiceProvider::boot()
+\CLBrain\Laravel\Brain::accountsUsing(fn () => Organization::all(['id', 'name'])->map(fn ($o) => ['id' => $o->id, 'name' => $o->name])->all());
+```
+
+- A one-brain app reads which accounts feed its brain with `Brain::accounts()`; a several-brains app gets
+  them in `orgs` automatically.
+- `clbrain send` also sends a heartbeat every 15 minutes (`CLBRAIN_HEARTBEAT=false` stops it).
+
 ## Commands
 
 ```

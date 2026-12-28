@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b04bad5c7e3c37934244b9252895051f",
+    "content-hash": "bce8e5fe59ba6e80dad46fc0f264d6be",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -197,14 +197,14 @@
         },
         {
             "name": "clbrain/laravel",
-            "version": "0.2.1",
+            "version": "0.3.0",
             "dist": {
                 "type": "path",
                 "url": "packages/clbrain/laravel",
-                "reference": "8582573f40c027327e5f13e3841b7c530d7c0ffe"
+                "reference": "622189cec3b90b71cac81162208e971249a364f1"
             },
             "require": {
-                "clbrain/php": "^0.2.1",
+                "clbrain/php": "^0.3.0",
                 "illuminate/console": "^11.0|^12.0|^13.0",
                 "illuminate/database": "^11.0|^12.0|^13.0",
                 "illuminate/queue": "^11.0|^12.0|^13.0",
@@ -247,11 +247,11 @@
         },
         {
             "name": "clbrain/php",
-            "version": "0.2.1",
+            "version": "0.3.0",
             "dist": {
                 "type": "path",
                 "url": "packages/clbrain/php",
-                "reference": "496f869f41f35adaf5ea2f4150c23f53878b55d7"
+                "reference": "24e879db92f40c7fb6bbb532c91925830216fed8"
             },
             "require": {
                 "ext-curl": "*",

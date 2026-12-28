@@ -133,6 +133,14 @@ final class Outbox
                 continue;
             }
             $error = substr(trim(($status ? "HTTP {$status}: " : '') . ($r['body']['error'] ?? $r['raw'])), 0, 500);
+            // 423 = paused on the brain's Platform tab (0.3.0): hold everything, try again in a minute,
+            // and don't count it as a failed try (no growing back-off), so resuming sends at once.
+            if ($status === 423) {
+                $this->mark((int) $row['id'], 'pending', (int) $row['attempts'], $error, $now + 60, $now);
+                $out['retry']++;
+                $out['stopped'] = true;
+                break;
+            }
             $attempts = (int) $row['attempts'] + 1;
             if ($status === 400 || $status === 413) {
                 $this->mark((int) $row['id'], 'failed', $attempts, $error, null, $now);
@@ -165,10 +173,10 @@ final class Outbox
         ]);
     }
 
-    /** @return array{pending:int, sent:int, failed:int, oldest_pending:?string} */
+    /** @return array{pending:int, sent:int, failed:int, oldest_pending:?string, last_sent:?string} */
     public function stats(): array
     {
-        $out = ['pending' => 0, 'sent' => 0, 'failed' => 0, 'oldest_pending' => null];
+        $out = ['pending' => 0, 'sent' => 0, 'failed' => 0, 'oldest_pending' => null, 'last_sent' => null];
         [$and, $args] = $this->scope();
         $counts = $this->pdo->prepare("SELECT status, COUNT(*) AS n FROM {$this->table} WHERE 1 = 1{$and} GROUP BY status");
         $counts->execute($args);
@@ -178,6 +186,9 @@ final class Outbox
         $oldest = $this->pdo->prepare("SELECT MIN(created_at) FROM {$this->table} WHERE status = 'pending'{$and}");
         $oldest->execute($args);
         $out['oldest_pending'] = $oldest->fetchColumn() ?: null;
+        $last = $this->pdo->prepare("SELECT MAX(sent_at) FROM {$this->table} WHERE status = 'sent'{$and}");
+        $last->execute($args);
+        $out['last_sent'] = $last->fetchColumn() ?: null;
 
         return $out;
     }

@@ -56,7 +56,20 @@ From the archive a Clauth owner restores it (everything comes back as it was) or
 
 ## CLBrain connector
 
-**Status:** Built 2026-12-27, **not switched on** (no `CLBRAIN_URL` in production; no organization mapped).
+**Status:** Built 2026-12-27 (v0.34.2), **not switched on** (`CLBRAIN_URL` unset in production; no organization mapped).
+Connector 0.3.0 since v0.34.3 (2026-12-29): heartbeat, paused brains, setup call; Clauth linked to the CLBrain
+Platform tab (`CLBRAIN_SETUP_KEY` set), still off.
+
+**What changed in 0.3.0 (v0.34.3):**
+- *Heartbeat:* `clbrain:orgs send` tells each brain every 15 minutes which package version runs and how many events
+  wait or failed, so the CLBrain Platform tab shows it. `CLBRAIN_HEARTBEAT=false` stops it. Only runs while sending.
+- *Paused brain:* a brain paused in the Platform tab answers 423; Clauth holds its events (no back-off, no failures)
+  and sends them when it is resumed.
+- *Setup call:* with `CLBRAIN_SETUP_KEY` set, the Platform tab can install Clauth for an organization itself:
+  `POST /clbrain/setup` saves the brain's address, secret and organizations in table `clbrain_settings`, and
+  `GET /clbrain/accounts` lists Clauth's organizations for its picker (id = the organization's **slug**, with the
+  brain it feeds). Both answer only requests signed with the key; anything else gets 401. Without the key the routes
+  don't exist (404). Settings in `.env` win over the setup call for a brain they already name.
 
 **What it does:** Tells an organization's CLBrain brain (its long-term memory) about business changes in Clauth, in
 plain sentences: someone joined or left the organization, their role in it changed, they were given, changed or lost a
@@ -77,14 +90,15 @@ see `packages/clbrain/VENDORED.md`).
 2. In Clauth's `shared/.env`:
    ```
    CLBRAIN_URL=http://127.0.0.1:8787/v1/orgs/{brain}/events
-   CLBRAIN_ORGS=<CakesbyGrace organization id>=cakes-by-grace
+   CLBRAIN_ORGS=cakesbygrace=cakesbygrace          # <Clauth organization slug (or id)>=<brain slug>
    CLBRAIN_SECRET_CAKES_BY_GRACE=<secret from step 1>
    ```
-   The organization id is the ULID on the organization's console address (`/admin/orgs/<id>`).
+   The organization slug is its short name (e.g. `cakesbygrace`); its id (the ULID in `/admin/orgs/<id>`) works too.
+   Or, instead of steps 1–2: Platform tab › the organization › Install Clauth (uses the setup call; no `.env` edit).
 3. `php artisan migrate --force` (creates `clbrain_outbox`; the release does this already), then `php artisan optimize`.
 4. Make a small change (e.g. a role) and run `php artisan clbrain:orgs send`, then `clbrain:orgs status`: one row sent.
    The scheduler then sends every minute.
-More organizations: add `id=slug` pairs to `CLBRAIN_ORGS` (comma-separated) and one `CLBRAIN_SECRET_<SLUG>` each.
+More organizations: add `slug=brain` pairs to `CLBRAIN_ORGS` (comma-separated) and one `CLBRAIN_SECRET_<SLUG>` each.
 
 **Commands:** `php artisan clbrain:orgs send | status | stuck [hours] | retry <id> --brain=<slug> | prune [days]`.
 Scheduled when `CLBRAIN_URL` is set: send every minute, stuck daily 07:00, prune weekly (sent rows older than 30 days).
@@ -100,9 +114,15 @@ Scheduled when `CLBRAIN_URL` is set: send every minute, stuck daily 07:00, prune
 - `clbrain [<slug>]: no secret (CLBRAIN_SECRET_…)`: the secret env key is missing or misspelled (upper case, dashes as underscores). Events stay queued.
 - `clbrain:orgs stuck` lists rows with `HTTP 401`: wrong secret, or the source was not added in that brain. Fix, then they retry by themselves.
 - Rows `failed` with `HTTP 400`: the brain refused the event; fix the cause, then `clbrain:orgs retry <id> --brain=<slug>`.
-- Nothing is written for an organization: its id isn't in `CLBRAIN_ORGS`, or config is cached (`php artisan optimize` after editing `.env`).
+- Nothing is written for an organization: its slug or id isn't in `CLBRAIN_ORGS` (nor sent by a setup call), or config is cached (`php artisan optimize` after editing `.env`).
 - Changes made straight in the database (or a whole organization deleted for good) send nothing; only changes through Clauth do.
 
-**Related settings / data:** env `CLBRAIN_URL`, `CLBRAIN_ORGS`, `CLBRAIN_SECRET_<SLUG>`, `CLBRAIN_SOURCE` (default
+- `/clbrain/setup` answers 404: `CLBRAIN_SETUP_KEY` missing or shorter than 32 characters, or config cached before it
+  was added (`php artisan optimize`). 401 is the right answer for an unsigned request.
+- The Platform tab says the setup call is refused (401, bad signature): the key in `.env` and the one in the brain
+  server differ; run `clbrain platform link clauth --url https://app.helloclauth.com` again and replace the line.
+- Platform tab shows no version for Clauth: no heartbeat yet, because nothing sends while the connector is off.
+
+**Related settings / data:** env `CLBRAIN_SETUP_KEY`, `CLBRAIN_HEARTBEAT`, table `clbrain_settings`; env `CLBRAIN_URL`, `CLBRAIN_ORGS`, `CLBRAIN_SECRET_<SLUG>`, `CLBRAIN_SOURCE` (default
 `clauth`), `CLBRAIN_ENABLED`; table `clbrain_outbox` (`brain` column = which brain); hooks in `GrantObserver`,
 `OrganizationMemberObserver` (the `organization_user` pivot), `OrganizationObserver`, `Installations`.
