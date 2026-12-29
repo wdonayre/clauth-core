@@ -8,6 +8,7 @@ use App\Models\OAuthClient;
 use App\Models\User;
 use App\Models\UserDevice;
 use App\Services\Domains;
+use App\Services\PendingTwoStep;
 use App\Services\Settings;
 use App\Services\Sso;
 use App\Services\Theme;
@@ -106,6 +107,7 @@ trait Concerns
             if ($this->isTrustedDevice($request, $user)) {
                 return $this->completeLogin($request, $user, ['pwd'], true);
             }
+            PendingTwoStep::start($request, $user);
 
             return redirect()->route('login.mfa');
         }
@@ -129,7 +131,7 @@ trait Concerns
 
         Auth::login($user, $remember);
         $request->session()->regenerate();
-        $request->session()->forget(['login.user_id', 'login.mfa_attempts', 'login.mfa_secret', 'login.recovery_codes', 'login.amr', 'login.locked_until']);
+        $request->session()->forget(['login.user_id', 'login.mfa_attempts', 'login.mfa_secret', 'login.recovery_codes', 'login.amr', 'login.locked_until', PendingTwoStep::KEY]);
         $via = $request->session()->pull('login.via') ?? (in_array('pwd', $amr, true) ? 'password' : null);
         $request->session()->put(['auth.amr' => $amr, 'auth.time' => time(), 'auth.mfa' => $mfa, 'auth.via' => $via]);
         if ($clientId) {

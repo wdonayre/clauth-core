@@ -128,3 +128,27 @@ Scheduled when `CLBRAIN_URL` is set: send every minute, stuck daily 07:00, prune
 **Related settings / data:** env `CLBRAIN_SETUP_KEY`, `CLBRAIN_HEARTBEAT`, table `clbrain_settings`; env `CLBRAIN_URL`, `CLBRAIN_ORGS`, `CLBRAIN_SECRET_<SLUG>`, `CLBRAIN_SOURCE` (default
 `clauth`), `CLBRAIN_ENABLED`; table `clbrain_outbox` (`brain` column = which brain); hooks in `GrantObserver`,
 `OrganizationMemberObserver` (the `organization_user` pivot), `OrganizationObserver`, `Installations`.
+
+---
+
+## Sign-in continues at the 2-step code
+
+**Status:** Live since v0.34.4 (2026-12-29).
+
+**What it does:** When someone's password was accepted but they haven't typed the 2-step code yet, pressing the app's
+sign-in button again brings them to the code page. Before, it showed the password page again, which looked like a loop.
+
+**Where to find it:** Automatic, on every app's sign-in. Lasts 10 minutes after the password, in the same browser.
+
+**Who it's for:** Everyone with 2-step on.
+
+**Common questions:**
+- *Is it less safe?* No. The code is still always asked for, and five wrong codes start the sign-in over.
+- *Wrong account on the code page?* Press **Not you?** at the bottom, then sign in with the other one.
+
+**Common failures + fixes:**
+- "The app sends me back to Clauth instead of signing me in": the sign-in is waiting for the 6-digit code. Type the code
+  from the authenticator app, or use a recovery code. No phone and no codes: an admin resets their 2-step.
+- Password page again: more than 10 minutes passed, the account is locked or turned off, or the app doesn't use passwords.
+
+**Related settings / data:** session key `login.two_step`; `App\Services\PendingTwoStep`.

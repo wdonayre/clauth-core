@@ -13,6 +13,7 @@ use App\Services\AuthDetails;
 use App\Services\Claims;
 use App\Services\Consents;
 use App\Services\Domains;
+use App\Services\PendingTwoStep;
 use App\Services\Settings;
 use App\Services\SigninPolicies;
 use App\Services\Theme;
@@ -95,7 +96,8 @@ class AuthorizeController
         if (! $user) {
             $request->session()->put('url.intended', $request->fullUrl());
 
-            return redirect()->route('login');
+            // Password already accepted a moment ago in this browser: carry on at the 2-step code instead of asking again.
+            return redirect()->route(PendingTwoStep::resumable($request, $app) ? 'login.mfa' : 'login');
         }
         // The app's sign-in policy may not accept the way this person signed in (SPEC-platform §8.1): sign in again.
         if (! SigninPolicies::allowsVia($app, $request->session()->get('auth.via'))) {
