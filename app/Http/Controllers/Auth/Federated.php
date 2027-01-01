@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Models\AppDomain;
+use App\Models\Application;
 use App\Models\Connection;
 use App\Models\Invite;
 use App\Models\SocialIdentity;
@@ -16,10 +18,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * Finishing a sign-in through an outside provider (Google, or a connection: OIDC, OAuth, Facebook). Clauth stays
- * invite-only: a provider signs in people who already have an account (linked, or matched by email under the rules in
- * Connections::mayLinkByEmail), or — for an organization's own provider with "create accounts" on — new people from
- * that organization's email domains. 2-step rules apply exactly as after a password.
+ * Finishing a sign-in through an outside provider (Google, or a connection: OIDC, OAuth, Facebook). A provider signs
+ * in people who already have an account (linked, or matched by email under the rules in Connections::mayLinkByEmail),
+ * or — for an organization's own provider with "create accounts" on — new people from that organization's email
+ * domains. Someone new who came through Google or a platform provider goes to ProviderSignupController, under the same
+ * sign-up rules as with a password (signupMode); so does a platform provider's unconfirmed email (Facebook), which is
+ * proved with a code first. 2-step rules apply exactly as after a password.
  */
 trait Federated
 {
@@ -78,26 +82,63 @@ trait Federated
         $identity = SocialIdentity::where('provider', $provider)->where('provider_id', $id)->first();
         $user = $identity?->user;
         if (! $user) {
-            if (! $email) {
-                return $this->federatedFail($back, 'no_account');
-            }
-            $match = User::where('email', $email)->first();
+            $match = $email ? User::where('email', $email)->first() : null;
             if ($match) {
                 if (! ($conn ? Connections::mayLinkByEmail($conn, $match, $verified) : $verified)) {
-                    return $this->federatedFail($back, $conn ? 'link_first' : 'unverified');
+                    // An organization's own provider never gets to vouch for someone else's account, code or not.
+                    return $conn && ! $conn->organization_id
+                        ? $this->toProviderSignup($request, $provider, $id, $email, false, $conn, $name, $back)
+                        : $this->federatedFail($back, $conn ? 'link_first' : 'unverified');
                 }
                 $user = $match;
-            } elseif ($conn?->organization_id && $conn->cfg('jit') && in_array(strtolower(Str::after($email, '@')), $conn->cfg('domains', []), true)) {
+            } elseif ($email && $conn?->organization_id && $conn->cfg('jit') && in_array(strtolower(Str::after($email, '@')), $conn->cfg('domains', []), true)) {
                 // Just-in-time: the organization's own provider vouches for its domain.
                 $org = $conn->organization;
                 $user = User::create(['email' => $email, 'name' => $name ?: Str::before($email, '@'), 'status' => 'active', 'email_verified_at' => now()]);
                 $user->organizations()->attach($org->id, ['joined_at' => now(), 'role' => 'member']);
                 Access::resolve($user, $org, 'first sign-in through '.$conn->name, null);
                 Audit::log('user.created_on_signin', 'admin', $user, after: ['connection' => $conn->key], orgId: $org->id, actorId: $user->id, actorType: 'system');
+            } elseif (! $conn?->organization_id && $this->signupMode(Application::where('key', (string) $request->session()->get('social.app'))->first())) {
+                return $this->toProviderSignup($request, $provider, $id, $email, $conn ? Connections::vouchesForEmail($conn, $verified) : $verified, $conn, $name, $back);
             } else {
                 return $this->federatedFail($back, 'no_account');
             }
         }
+
+        return $this->federatedSignIn($request, $user, $provider, $id, $email, $conn, $back);
+    }
+
+    /** Main domain, before leaving for the provider: the app this sign-in is for, in case it turns into a sign-up. */
+    protected function stashSignupApp(Request $request, ?AppDomain $back): void
+    {
+        $app = $this->flowApp($request);
+        if ($back) {
+            // Started on an app's own domain: the query says which app; whatever this browser did on main is another flow.
+            $app = Application::where('key', (string) $request->query('app'))->first();
+            $app = $app && $back->serves($app) ? $app : null;
+        }
+        $request->session()->put('social.app', $app?->key);
+    }
+
+    /** Hand over to the sign-up pages (ProviderSignupController), on the main domain. */
+    private function toProviderSignup(Request $request, string $provider, string $id, ?string $email, bool $verified, ?Connection $conn, ?string $name, ?string $back)
+    {
+        $app = $request->session()->pull('social.app');
+        if ($back) {
+            $request->session()->forget('login.client_id');
+            $app ? $request->session()->put('login.app_key', $app) : $request->session()->forget('login.app_key');
+        }
+        $request->session()->put('signup.provider', ['provider' => $provider, 'label' => $conn?->name ?? Str::headline($provider), 'id' => $id,
+            'provider_email' => $email, 'email' => $email, 'verified' => $email && $verified, 'sent' => false, 'name' => Str::limit((string) $name, 120, ''),
+            'app' => $app, 'back' => $back, 'at' => time()]);
+
+        return redirect()->away(Domains::mainUrl('signup/provider'));
+    }
+
+    /** The provider's account is this person's: link it if it's new, then 2-step if needed, else finish signing in. */
+    protected function federatedSignIn(Request $request, User $user, string $provider, string $id, ?string $email, ?Connection $conn, ?string $back)
+    {
+        $identity = SocialIdentity::where('provider', $provider)->where('provider_id', $id)->where('user_id', $user->id)->first();
         if ($user->status === 'invited') {
             $invite = $conn?->organization_id ? Invite::where('email', $user->email)->where('organization_id', $conn->organization_id)
                 ->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->latest()->first() : null;

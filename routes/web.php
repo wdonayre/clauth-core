@@ -43,6 +43,7 @@ Route::withoutMiddleware([ValidateCsrfToken::class])->group(function () {
     Route::post('/oauth/token', TokenController::class)->middleware('throttle:token')->name('oauth.token');
     Route::post('/oauth/revoke', [OidcController::class, 'revoke'])->middleware('throttle:token');
     Route::match(['get', 'post'], '/userinfo', [OidcController::class, 'userinfo']);
+    Route::post('/login/c/{key}/data-deletion', [Auth\ConnectionLoginController::class, 'dataDeletion'])->where('key', '[a-z0-9-]{1,40}')->middleware('throttle:60,1')->name('login.connection.data-deletion');
     Route::post('/oauth/register', [RegistrationController::class, 'register'])->middleware('throttle:20,1');
     Route::get('/oauth/register/{client}', [RegistrationController::class, 'show'])->middleware('throttle:60,1');
     Route::put('/oauth/register/{client}', [RegistrationController::class, 'update'])->middleware('throttle:20,1');
@@ -85,6 +86,10 @@ Route::post('/device', [DeviceController::class, 'decide'])->middleware(['auth',
 Route::get('/signup', [Auth\SignupController::class, 'show'])->name('signup');
 Route::post('/signup', [Auth\SignupController::class, 'store'])->middleware('throttle:5,10');
 Route::post('/signup/verify', [Auth\SignupController::class, 'verify'])->middleware('throttle:10,10');
+Route::get('/signup/provider', [Auth\ProviderSignupController::class, 'show'])->name('signup.provider');
+Route::post('/signup/provider', [Auth\ProviderSignupController::class, 'store'])->middleware('throttle:10,10');
+Route::post('/signup/provider/email', [Auth\ProviderSignupController::class, 'email'])->middleware('throttle:5,10')->name('signup.provider.email');
+Route::post('/signup/provider/code', [Auth\ProviderSignupController::class, 'code'])->middleware('throttle:10,10')->name('signup.provider.code');
 Route::get('/login/code', [Auth\LoginCodeController::class, 'show'])->name('login.code');
 Route::post('/login/code', [Auth\LoginCodeController::class, 'send'])->middleware('throttle:login');
 Route::post('/login/code/verify', [Auth\LoginCodeController::class, 'verify'])->middleware('throttle:mfa');
@@ -117,6 +122,7 @@ Route::get('/apps/{app}/logo', [Admin\AppController::class, 'logo'])->name('app-
 Route::get('/signout-everywhere', [SignOutEverywhereController::class, 'show'])->name('signout-everywhere');
 Route::post('/signout-everywhere', [SignOutEverywhereController::class, 'store']);
 Route::view('/privacy', 'pages.privacy')->name('privacy');
+Route::get('/data-deletion', \App\Http\Controllers\DataDeletionController::class)->middleware('throttle:60,1')->name('data-deletion');
 Route::view('/terms', 'pages.terms')->name('terms');
 Route::view('/help', 'pages.help')->name('help');
 Route::get('/organizations/new', [OrganizationRequestController::class, 'show'])->name('org-request');

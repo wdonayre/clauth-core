@@ -149,14 +149,16 @@ class PlatformP3Test extends ClauthTestCase
         Connection::create(['type' => 'meta', 'key' => 'facebook', 'name' => 'Facebook', 'status' => 'active', 'config' => ['client_id' => 'fa', 'client_secret' => 'fs', 'show_button' => true]]);
         $this->get(self::MAIN.'/login')->assertSee('Continue with Portal')->assertSee('Continue with Facebook');
 
-        // OAuth with trust_email: verified email isn't reported, so it is not trusted → link first.
+        // OAuth with trust_email: verified email isn't reported, so it is not trusted → prove it with a code.
         [, , $back] = $this->viaProvider('portal');
-        $back->assertRedirect(self::MAIN.'/login?social_error=link_first');
+        $back->assertRedirect(self::MAIN.'/signup/provider');
         // Facebook never links by email unless the connection says so…
         $this->flushSession();
         [$loc, , $back] = $this->viaProvider('facebook');
-        $this->assertStringStartsWith('https://www.facebook.com/', $loc);
-        $back->assertRedirect(self::MAIN.'/login?social_error=link_first');
+        $this->assertStringStartsWith('https://www.facebook.com/v27.0/', $loc);
+        $back->assertRedirect(self::MAIN.'/signup/provider');
+        $this->assertGuest();
+        $this->assertSame(0, SocialIdentity::count());
         // …but after linking it from My account, it signs in.
         $this->flushSession();
         $this->actingAs($maria)->get(self::MAIN.'/account')->assertSee('Link Facebook');

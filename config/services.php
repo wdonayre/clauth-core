@@ -42,4 +42,7 @@ return [
         'redirect' => null, // set per request (main domain)
     ],
 
+    // Facebook sign-in (keys live in Platform sign-in & SMS). Meta retires each API version after about two years.
+    'facebook' => ['version' => env('FACEBOOK_API_VERSION', 'v27.0')],
+
 ];

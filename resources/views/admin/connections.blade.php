@@ -110,6 +110,7 @@
       <div class="dlg-h"><h2 id="add-{{ $type }}-h">Add {{ $label }}</h2></div>
       <div class="dlg-b">
         <label class="f"><span>Name {{ in_array($type, \App\Models\Connection::SIGN_IN_TYPES) ? '(shown as “Continue with …”)' : '' }}</span><input class="in" name="name" required maxlength="80" placeholder="{{ $examples[$type] ?? '' }}" value="{{ $newType === $type ? old('name') : '' }}"></label>
+        @if($type === 'meta')<p class="small" style="margin:-4px 0 0"><a href="{{ \App\Services\Connections::GUIDES }}#facebook" target="_blank" rel="noopener">How to set up Facebook sign-in ↗</a></p>@endif
         @foreach($fields[$type] as $name => $def){!! $fieldInput($name, $def, $name === 'show_button' ? true : null, $type, 'n'.$type) !!}@endforeach
       </div>
       <div class="dlg-f"><button class="btn" type="button" data-close-dialog>Cancel</button><button class="btn pri">Add</button></div>
@@ -125,6 +126,10 @@
         @if($c->isSignIn())
           <div class="pastebox" style="border:0;padding:0"><span class="small muted">Register this redirect URL with the provider:</span>
             <div class="line"><span class="code" id="cb-{{ $c->id }}">{{ \App\Services\Domains::mainUrl('login/c/'.$c->key.'/callback') }}</span><button class="btn sm" type="button" data-copy="#cb-{{ $c->id }}">Copy</button></div></div>
+        @endif
+        @if($c->type === 'meta')
+          <div class="pastebox" style="border:0;padding:0"><span class="small muted">Data deletion callback URL (Meta › App settings › Basic):</span>
+            <div class="line"><span class="code" id="dd-{{ $c->id }}">{{ \App\Services\Domains::mainUrl('login/c/'.$c->key.'/data-deletion') }}</span><button class="btn sm" type="button" data-copy="#dd-{{ $c->id }}">Copy</button></div></div>
         @endif
         <div class="frow">
           <label class="f"><span>Name{{ $c->isSignIn() ? ' (button label)' : '' }}</span><input class="in" name="name" value="{{ $c->name }}" required maxlength="80"></label>

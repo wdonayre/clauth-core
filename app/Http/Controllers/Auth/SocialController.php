@@ -13,8 +13,8 @@ use Laravel\Socialite\Facades\Socialite;
 use Throwable;
 
 /**
- * "Continue with Google". Clauth stays invite-only: Google only signs in people who already have an account —
- * matched by a linked Google account, or by Google-verified email (then linked). Strangers are turned away.
+ * "Continue with Google": signs in people who already have an account — matched by a linked Google account, or by
+ * Google-verified email (then linked). Someone new can sign up where sign-up is open (Federated::signupMode).
  * 2-step rules apply exactly as after a password. Google's callback is always on the MAIN domain (one redirect URI
  * to register); a sign-in started on an app's own domain hops to main and comes back through the usual SSO check.
  */
@@ -60,6 +60,7 @@ class SocialController
                 $request->session()->put('login.app_key', $app->key); // right look + the app's 2-step rules
             }
         }
+        $this->stashSignupApp($request, $backDomain);
         $request->session()->forget('social.link');
         $this->stashInvite($request, $invite, $inviteToken);
 

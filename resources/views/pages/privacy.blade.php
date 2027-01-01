@@ -14,6 +14,7 @@
     <h2>What we keep</h2>
     <ul>
       <li><b>Account:</b> name, email, password (only as a one-way hash), 2-step verification settings and recovery codes (hashed or encrypted).</li>
+      <li><b>Google or Facebook sign-in</b>, if you use it: your name, email and ID there, to recognise you next time. We can’t see your password there, post for you, or read your contacts, files or messages. <a href="{{ route('data-deletion') }}">How to delete this</a>.</li>
       <li><b>Access:</b> your organizations, which apps you may use there and your role in each.</li>
       <li><b>Security records:</b> sign-ins and changes to your account (time, IP address, browser), devices you’ve signed in on, and which apps you’ve allowed. Kept for one year.</li>
       <li><b>Sessions and tokens</b> while you’re signed in.</li>

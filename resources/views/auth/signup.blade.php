@@ -13,6 +13,8 @@
       @endif
     </div>
     @include('partials.errors')
+    @include('auth._providers', ['query' => ''])
+    @if(! empty($google) || count($connections ?? []))<div class="or" role="separator">{{ __('or with email') }}</div>@endif
     <form class="stack" method="post" action="{{ url('/signup') }}">@csrf
       <div class="field"><label for="name">{{ __('Your name') }}</label><input class="input" id="name" name="name" value="{{ old('name') }}" autocomplete="name" required autofocus></div>
       <div class="field"><label for="email">{{ __('Email') }}</label><input class="input" id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required>

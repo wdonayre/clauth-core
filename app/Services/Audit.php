@@ -72,6 +72,7 @@ class Audit
             'security.key_staged' => 'Signing key staged',
             'security.key_activated' => 'Signing key activated',
             'security.key_retired' => 'Signing key retired',
+            'security.social_data_deleted' => 'Facebook data deleted at the person’s request',
             'grant.changed' => 'App role changed',
             'grant.removed' => 'App access removed',
             'user.invited' => 'User invited',

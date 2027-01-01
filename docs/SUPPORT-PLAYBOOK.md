@@ -54,6 +54,51 @@ From the archive a Clauth owner restores it (everything comes back as it was) or
 
 ---
 
+## Sign in and sign up with Google or Facebook
+
+**Status:** Live since v0.35.0 (2027-01-01). The buttons stay hidden until the keys are added (neither was set in
+production on that date). Before this, both only worked for people who already had an account.
+
+**What it does:** People press "Continue with Google" or "Continue with Facebook" instead of typing a password. Someone
+new confirms their name, agrees to the terms and gets an account.
+
+**Where to find it:**
+- People: every sign-in page and **Create an account**; My account › Security to link or unlink.
+- Google keys: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server's `.env`, then `config:cache`.
+- Facebook keys: Platform sign-in & SMS › Facebook. **Manage** shows the redirect and data deletion URLs for Meta.
+- Setup guide: https://helloclauth.com/docs/sign-in-providers/ (Google, Facebook).
+- Public data deletion page: `/data-deletion`.
+
+**Who it's for:** everyone signing in. Only Clauth owners add the keys. Each app's sign-in rules can turn a button off.
+
+**Who gets an account:**
+| | Result |
+|---|---|
+| App with open sign-up (Xpenses, Alab Sports) | Account, joins the app's organization with its sign-up profile |
+| Anywhere else, "Anyone can create an account" on | Clauth account only; opens no app until invited |
+| That setting off | Turned away: "There's no Clauth account for that sign-in" |
+
+**Common questions:**
+- *Why does Facebook ask for a code?* Facebook doesn't say whether an email is confirmed. The code proves it, once.
+- *I already have an account. Will I get a second one?* Not if you use the email it's under: Google or Facebook is linked
+  to it. With another email, sign in first and link from My account.
+- *I signed up with Google. How do I get a password?* "Forgot password?" on the sign-in page sets one.
+
+**Common failures + fixes:**
+- *"Sign in with your password first, then link this account":* the person manages an organization. They link Facebook from
+  My account, signed in; an emailed code isn't enough for them.
+- *Google says "redirect_uri_mismatch", or Facebook "URL blocked":* the redirect URL at the provider must match exactly.
+- *Facebook works only for you:* the Meta app is still in development mode. Publish it, and check `email` is allowed.
+- *"Sign-in with that provider didn't finish":* wrong or expired secret, or Meta retired the API version. See
+  `storage/logs`; `FACEBOOK_API_VERSION` changes the version (default v27.0).
+- *"Too many new accounts for this email domain":* 20 sign-ups an hour per email domain (gmail.com counts as one).
+
+**Related settings / data:** `social_identities`, `connections` (type `meta`), Settings › `account_signup`, each app's
+sign-in rules (`registration`, `open_domains`, `open_profile`); `ProviderSignupController`, `Federated`; audit events
+`user.signed_up` (with `via`), `security.social_linked`, `security.social_data_deleted`.
+
+---
+
 ## CLBrain connector
 
 **Status:** Built 2026-12-27 (v0.34.2), **not switched on** (`CLBRAIN_URL` unset in production; no organization mapped).

@@ -288,5 +288,14 @@
   "to your :account": "sa iyong :account",
   "wants:": "ay humihiling ng:",
   "with your :account": "gamit ang iyong :account",
-  "your admin": "ang iyong admin"
+  "your admin": "ang iyong admin",
+  "Confirm your email": "Kumpirmahin ang iyong email",
+  ":provider doesn’t tell us if your email is confirmed, so we’ll send you a code. You only do this once.": "Hindi sinasabi ng :provider kung kumpirmado ang email mo, kaya padadalhan ka namin ng code. Isang beses lang ito.",
+  "Already have an account? Use the email it’s under.": "May account ka na? Gamitin ang email nito.",
+  "Send me a code": "Padalhan ako ng code",
+  "We emailed a 6-digit code to :email.": "Nag-email kami ng 6-digit na code sa :email.",
+  "Send a new code or use another email": "Magpadala ng bagong code o gumamit ng ibang email",
+  "You can’t sign up here": "Hindi ka makakapag-sign up dito",
+  "Sign-up is closed. Ask your admin for an invite.": "Sarado ang sign-up. Humingi ng imbitasyon sa iyong admin.",
+  "No password needed: you’ll sign in with :provider.": "Hindi kailangan ng password: mag-sign in ka gamit ang :provider."
 }

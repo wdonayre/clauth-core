@@ -23,11 +23,10 @@ class ConnectionLoginController
 {
     use Federated;
 
-    private const META = 'https://www.facebook.com/v19.0/dialog/oauth';
-
-    private const META_TOKEN = 'https://graph.facebook.com/v19.0/oauth/access_token';
-
-    private const META_ME = 'https://graph.facebook.com/v19.0/me';
+    private static function metaUrl(string $host, string $path): string
+    {
+        return "https://$host.facebook.com/".config('services.facebook.version')."/$path";
+    }
 
     private function connection(string $key): Connection
     {
@@ -60,6 +59,7 @@ class ConnectionLoginController
                 $request->session()->put('login.app_key', $app->key);
             }
         }
+        $this->stashSignupApp($request, $backDomain);
         $this->stashInvite($request, $invite, $inviteToken);
         $state = Str::random(40);
         $verifier = Str::random(64);
@@ -69,7 +69,7 @@ class ConnectionLoginController
 
         try {
             if ($c->type === 'meta') {
-                return redirect()->away(self::META.'?'.http_build_query($params + ['scope' => 'email,public_profile']));
+                return redirect()->away(self::metaUrl('www', 'dialog/oauth').'?'.http_build_query($params + ['scope' => 'email,public_profile']));
             }
             if ($c->type === 'apple') {
                 // Apple: asking for name/email requires form_post (it POSTs back; see the session-less POST route).
@@ -106,7 +106,7 @@ class ConnectionLoginController
         $params = ['client_id' => $c->cfg('client_id'), 'redirect_uri' => $this->callbackUrl($c), 'response_type' => 'code', 'state' => $state];
         try {
             if ($c->type === 'meta') {
-                return redirect()->away(self::META.'?'.http_build_query($params + ['scope' => 'email,public_profile']));
+                return redirect()->away(self::metaUrl('www', 'dialog/oauth').'?'.http_build_query($params + ['scope' => 'email,public_profile']));
             }
             $params += ['code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='), 'code_challenge_method' => 'S256'];
             if ($c->type === 'oidc') {
@@ -248,14 +248,36 @@ class ConnectionLoginController
 
     private function meta(Connection $c, string $code): array
     {
-        $tok = Http::acceptJson()->timeout(15)->get(self::META_TOKEN, ['client_id' => $c->cfg('client_id'), 'client_secret' => $c->cfg('client_secret'),
+        $tok = Http::acceptJson()->timeout(15)->get(self::metaUrl('graph', 'oauth/access_token'), ['client_id' => $c->cfg('client_id'), 'client_secret' => $c->cfg('client_secret'),
             'redirect_uri' => $this->callbackUrl($c), 'code' => $code])->throw()->json();
         $access = (string) ($tok['access_token'] ?? '');
-        $u = Http::acceptJson()->timeout(15)->get(self::META_ME, ['fields' => 'id,name,email', 'access_token' => $access,
+        $u = Http::acceptJson()->timeout(15)->get(self::metaUrl('graph', 'me'), ['fields' => 'id,name,email', 'access_token' => $access,
             'appsecret_proof' => hash_hmac('sha256', $access, (string) $c->cfg('client_secret'))])->throw()->json() ?? [];
 
         // Facebook doesn't say whether an email was confirmed: never link by email unless the connection trusts it.
         return [(string) ($u['id'] ?? ''), $u['email'] ?? null, (bool) $c->cfg('trust_email', false), $u['name'] ?? null];
+    }
+
+    /**
+     * Facebook's "data deletion request" callback: someone removed Clauth in their Facebook settings and asked for their
+     * data to be deleted. What Clauth has from Facebook is the link (their Facebook ID and email there), so that goes;
+     * the Clauth account stays and is deleted from the data deletion page. Answers with a page that shows it's done.
+     */
+    public function dataDeletion(Request $request, string $key)
+    {
+        $c = Connection::where('key', $key)->where('type', 'meta')->firstOrFail();
+        [$sig, $payload] = array_pad(explode('.', (string) $request->input('signed_request'), 2), 2, '');
+        $b64 = fn (string $v) => (string) base64_decode(strtr($v, '-_', '+/'));
+        $data = json_decode($b64($payload), true);
+        abort_unless($payload !== '' && hash_equals(hash_hmac('sha256', $payload, (string) $c->cfg('client_secret'), true), $b64($sig))
+            && is_array($data) && filled($data['user_id'] ?? null), 400, 'Bad signed_request.');
+        $identity = \App\Models\SocialIdentity::where('provider', $c->key)->where('provider_id', (string) $data['user_id'])->first();
+        $user = $identity?->user;
+        $identity?->delete();
+        $ref = Str::lower(Str::random(20));
+        \App\Services\Audit::log('security.social_data_deleted', 'security', $user, after: ['provider' => $c->key, 'ref' => $ref, 'found' => (bool) $identity], actorType: 'system');
+
+        return response()->json(['url' => Domains::mainUrl("data-deletion?ref=$ref"), 'confirmation_code' => $ref]);
     }
 
     private function discovery(Connection $c): array

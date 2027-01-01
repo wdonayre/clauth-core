@@ -256,6 +256,12 @@ class Connections
                 && in_array(strtolower(Str::after($user->email, '@')), $c->cfg('domains', []), true);
         }
 
+        return self::vouchesForEmail($c, $emailVerified);
+    }
+
+    /** Is a platform provider's word enough that this email is the person's? (Facebook's never is: it doesn't say.) */
+    public static function vouchesForEmail(Connection $c, bool $emailVerified): bool
+    {
         return $c->cfg('trust_email', in_array($c->type, ['oidc', 'apple'], true)) && $emailVerified;
     }
 }

@@ -13,7 +13,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
 use Mockery;
 
-/** "Continue with Google": invite-only matching, 2-step still applies, link/unlink, app-domain hop. */
+/** "Continue with Google": matching (sign-up: ProviderSignupTest), 2-step still applies, link/unlink, app-domain hop. */
 class SocialLoginTest extends ClauthTestCase
 {
     private const MAIN = 'https://auth.test';
@@ -62,6 +62,7 @@ class SocialLoginTest extends ClauthTestCase
 
     public function test_strangers_and_unverified_emails_are_turned_away(): void
     {
+        \App\Services\Settings::set(['account_signup' => false]);
         $this->google('g-222', 'stranger@gmail.com');
         $this->get(self::MAIN.'/login/google/callback')->assertRedirect(self::MAIN.'/login?social_error=no_account');
         $this->assertGuest();

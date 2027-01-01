@@ -61,6 +61,16 @@ trait Concerns
                 ->filter(fn ($c) => \App\Services\SigninPolicies::allowsVia($app, $c->key))->values()];
     }
 
+    /** Which self sign-up applies here: 'app' (the app's own, when it's open), 'account' (a Clauth account) or null. */
+    protected function signupMode(?Application $app): ?string
+    {
+        if ($app && $app->publisher && ! $app->isSuspended() && \App\Services\SigninPolicies::rules($app)['registration'] === 'open') {
+            return 'app';
+        }
+
+        return Settings::get('account_signup') ? 'account' : null;
+    }
+
     /** Send a locked-out person to the "Too many tries" page, which counts down their real time left. */
     protected function toLocked(Request $request, User $user)
     {
