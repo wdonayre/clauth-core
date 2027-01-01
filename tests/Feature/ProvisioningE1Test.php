@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\WebhooksController;
 use App\Models\Grant;
 use App\Models\OAuthClient;
 use App\Models\User;
+use App\Services\Audit;
 use App\Services\TwoFactor;
 use App\Services\Webhooks;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -172,6 +173,40 @@ class ProvisioningE1Test extends ClauthTestCase
         $this->assertSame('user.disabled', DB::table('webhook_deliveries')->value('event'));
         $this->assertSame('pending', DB::table('webhook_deliveries')->value('status')); // a redirect is not success
         Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'evil'));
+    }
+
+    public function test_deleting_an_account_tells_every_app_that_may_hold_its_id(): void
+    {
+        Http::fake(['*' => Http::response('', 204)]);
+        [$all] = WebhooksController::create($this->xp, 'https://a.test/h', null, null);
+        WebhooksController::create($this->xp, 'https://b.test/h', ['access.granted'], null);
+        $boss = $this->makeUser('boss@thecakelabs.com', ['name' => 'Boss', 'clauth_role' => 'owner']);
+        $boss->forceFill(['two_factor_secret' => TwoFactor::newSecret(), 'two_factor_confirmed_at' => now()])->save();
+        $this->makeUser('second@thecakelabs.com', ['clauth_role' => 'owner']);
+        $events = fn (User $u) => DB::table('webhook_deliveries')->where('webhook_endpoint_id', $all)->where('payload', 'like', '%'.$u->sub().'%')->orderBy('sequence')->pluck('event')->all();
+        $delete = fn (User $u) => $this->actingAs($boss)->withSession(['auth.mfa' => true])->delete("/admin/users/{$u->id}", ['confirm_email' => $u->email]);
+
+        // Has access: access.removed first, user.deleted last, with the id and no name or email.
+        $maria = $this->makeUser('maria@cakesbygrace.ph', ['name' => 'Maria']);
+        $this->grant($maria, $this->cbg, 'member');
+        $delete($maria)->assertRedirect('/admin/users');
+        $this->assertSoftDeleted('users', ['id' => $maria->id]);
+        $this->assertSame(['access.granted', 'access.removed', 'user.deleted'], $events($maria));
+        $payload = json_decode(DB::table('webhook_deliveries')->where('event', 'user.deleted')->sole()->payload, true);
+        $this->assertSame(['user' => ['id' => $maria->sub(), 'status' => 'deleted']], $payload['data']);
+
+        // Access taken away earlier: the app still knows the id from before, so it is told too.
+        $ana = $this->makeUser('ana@cakesbygrace.ph', ['name' => 'Ana']);
+        $this->grant($ana, $this->cbg, 'member');
+        Audit::log('signin.success', 'signin', $ana, appId: $this->xp->id, actorId: $ana->id, actorType: 'user');
+        Grant::where('user_id', $ana->id)->first()->delete();
+        $delete($ana)->assertRedirect('/admin/users');
+        $this->assertSame(['access.granted', 'access.removed', 'user.deleted'], $events($ana));
+
+        // Never had anything to do with the app: nothing is sent.
+        $stranger = $this->makeUser('stranger@x.test');
+        $delete($stranger)->assertRedirect('/admin/users');
+        $this->assertSame([], $events($stranger));
     }
 
     public function test_people_list_for_the_apps_own_server_client_and_api_clients(): void

@@ -1,5 +1,5 @@
 {{-- App › Webhooks (SPEC-provisioning E1): where Clauth tells the app about access changes. --}}
-@php($eventLabels = ['access.granted' => 'Access given', 'access.changed' => 'Role changed', 'access.removed' => 'Access removed', 'user.updated' => 'Name or email changed', 'user.disabled' => 'Account switched off', 'user.enabled' => 'Account switched on', 'invite.accepted' => 'Invite accepted'])
+@php($eventLabels = ['access.granted' => 'Access given', 'access.changed' => 'Role changed', 'access.removed' => 'Access removed', 'user.updated' => 'Name or email changed', 'user.disabled' => 'Account switched off', 'user.enabled' => 'Account switched on', 'user.deleted' => 'Account deleted', 'invite.accepted' => 'Invite accepted'])
 @if(session('webhook_secret'))
   <div class="flash info" role="status" style="flex-direction:column;align-items:stretch">
     <span>Signing secret (shown <b>once</b>; put it in the app’s .env as <code>CLAUTH_WEBHOOK_SECRET</code>):</span>

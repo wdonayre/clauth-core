@@ -153,7 +153,7 @@ class OpenApi
         'GET /brand' => ['Public: how an app names its sign-in (?app=<key> or ?client_id=<id>): level, account name, button text, logo, color, sign-in and account addresses', 'Branding'],
         'GET /apps/{app}/people' => ['Everyone with access to the app, with the orgs claim their token carries (?since= for changes). The app’s own server client (users:read) or an API client', 'Webhooks'],
         'GET /apps/{app}/webhooks' => ['Webhook endpoints of the app', 'Webhooks'],
-        'POST /apps/{app}/webhooks' => ['Add an endpoint; the signing secret is in this response only', 'Webhooks', ['url' => 'https URL', 'events' => 'access.granted|access.changed|access.removed|user.updated|user.disabled|user.enabled|invite.accepted (empty = all)']],
+        'POST /apps/{app}/webhooks' => ['Add an endpoint; the signing secret is in this response only', 'Webhooks', ['url' => 'https URL', 'events' => 'access.granted|access.changed|access.removed|user.updated|user.disabled|user.enabled|user.deleted|invite.accepted (empty = all)']],
         'PATCH /apps/{app}/webhooks/{id}' => ['Change URL or events, switch off/on (on = resend recent failures), rotate the secret', 'Webhooks', ['url' => 'https URL', 'events' => 'list', 'status' => 'active|disabled', 'rotate_secret' => 'bool']],
         'DELETE /apps/{app}/webhooks/{id}' => ['Remove an endpoint', 'Webhooks'],
         'POST /apps/{app}/webhooks/{id}/test' => ['Send a ping now and see the answer', 'Webhooks'],

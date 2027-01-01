@@ -19,6 +19,7 @@ use App\Services\Invites;
 use App\Services\Limits;
 use App\Services\OrgData;
 use App\Services\Sessions;
+use App\Services\Webhooks;
 use App\Support\Agent;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -968,6 +969,7 @@ class UserController
         $email = $user->email;
         $name = $user->name;
         DB::transaction(function () use ($user, $email) {
+            $appIds = Webhooks::appIdsFor($user); // before their access goes
             Sessions::revokeAll($user);
             foreach ($user->organizations as $org) {
                 Access::forgetMember($user, $org);
@@ -984,6 +986,7 @@ class UserController
             $user->forceFill(['email' => 'deleted+'.$user->id.'@deleted.invalid', 'name' => 'Deleted user', 'phone' => null, 'password' => null,
                 'two_factor_secret' => null, 'two_factor_confirmed_at' => null, 'two_factor_recovery_codes' => null, 'status' => 'disabled'])->save();
             $user->delete();
+            Webhooks::userDeleted($user, $appIds);
         });
         Audit::log('user.deleted', 'admin', $user, before: ['email' => $email]);
 

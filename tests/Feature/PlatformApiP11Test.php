@@ -174,6 +174,7 @@ class PlatformApiP11Test extends ClauthTestCase
     public function test_deleting_an_account_is_platform_only_and_frees_the_email(): void
     {
         $maria = $this->makeUser();
+        \App\Http\Controllers\Api\V1\WebhooksController::create($this->xp, 'https://a.test/h', ['user.deleted'], null);
         $this->grant($maria, $this->cbg, 'member');
         $this->api($this->clientToken(['users:write']))->deleteJson('/api/v1/users/'.$maria->sub())->assertStatus(403);
 
@@ -184,6 +185,7 @@ class PlatformApiP11Test extends ClauthTestCase
         $this->assertSoftDeleted('users', ['id' => $maria->id]);
         $this->assertDatabaseMissing('users', ['email' => 'maria@cakesbygrace.ph']);
         $this->assertDatabaseMissing('grants', ['user_id' => $maria->id]);
+        $this->assertSame($maria->sub(), json_decode(\Illuminate\Support\Facades\DB::table('webhook_deliveries')->where('event', 'user.deleted')->sole()->payload, true)['data']['user']['id']);
         $this->api($t)->postJson('/api/v1/invites', ['email' => 'maria@cakesbygrace.ph', 'name' => 'Maria', 'org' => 'cakesbygrace', 'send' => false])->assertCreated();
     }
 

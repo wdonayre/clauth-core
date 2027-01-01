@@ -220,3 +220,21 @@ sign-in button again brings them to the code page. Before, it showed the passwor
 - Password page again: more than 10 minutes passed, the account is locked or turned off, or the app doesn't use passwords.
 
 **Related settings / data:** session key `login.two_step`; `App\Services\PendingTwoStep`.
+
+## Deleting an account tells the apps
+
+**Status:** Built 2027-01-02, not live yet.
+
+**What it does:** when a Clauth owner deletes an account (Users › person › Security › Delete account, or
+`DELETE /api/v1/users/{user}`), every app the person could use, or used before, gets the webhook `user.deleted` with
+their old Clauth id (no name or email). Apps match people by that id, so they must let go of it; otherwise the same
+person signing up again with the same email is refused ("connected to a different Clauth login").
+
+**Where to find it:** App › Webhooks › *Account deleted*. An endpoint that lists chosen events only gets it once
+*Account deleted* is ticked; an endpoint set to all events gets it without a change.
+
+**Common failures + fixes:**
+- Recreated account still refused in Xpenses: check App › Webhooks › deliveries for `user.deleted` and redeliver it.
+  Accounts deleted before this was live sent nothing, so their old id has to be cleared in the app by hand.
+- One person with two *active* Clauth accounts is a different case: nothing was deleted. They sign in with the one the
+  app is connected to.

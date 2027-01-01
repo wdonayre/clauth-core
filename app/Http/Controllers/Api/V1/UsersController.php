@@ -9,6 +9,7 @@ use App\Services\Access;
 use App\Models\User;
 use App\Services\Audit;
 use App\Services\Sessions;
+use App\Services\Webhooks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
@@ -60,6 +61,7 @@ class UsersController
         $u = $this->api()->user($user);
         abort_if($u->isOwner() || $u->id === $this->api()->actor->id, 422, 'Clauth owners and the caller’s own account cannot be deleted here.');
         Etag::check($u);
+        $appIds = Webhooks::appIdsFor($u); // before their access goes
         Sessions::revokeAll($u);
         foreach ($u->organizations as $org) {
             Access::forgetMember($u, $org);
@@ -70,6 +72,7 @@ class UsersController
         $u->forceFill(['email' => 'deleted+'.$u->id.'@deleted.invalid', 'name' => 'Deleted user', 'phone' => null, 'password' => null,
             'two_factor_secret' => null, 'two_factor_confirmed_at' => null, 'two_factor_recovery_codes' => null, 'status' => 'disabled'])->save();
         $u->delete();
+        Webhooks::userDeleted($u, $appIds);
         Audit::log('user.deleted', 'admin', $u, before: ['email' => $email]);
 
         return response()->noContent();

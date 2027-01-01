@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Application;
+use App\Models\AuditEvent;
 use App\Models\Grant;
 use App\Models\Organization;
 use App\Models\User;
@@ -20,7 +21,7 @@ use Illuminate\Support\Str;
  */
 class Webhooks
 {
-    public const EVENTS = ['access.granted', 'access.changed', 'access.removed', 'user.updated', 'user.disabled', 'user.enabled', 'invite.accepted', 'ping'];
+    public const EVENTS = ['access.granted', 'access.changed', 'access.removed', 'user.updated', 'user.disabled', 'user.enabled', 'user.deleted', 'invite.accepted', 'ping'];
 
     private const BACKOFF = [60, 300, 1800, 7200, 21600, 86400];
 
@@ -172,6 +173,28 @@ class Webhooks
         $appIds = Grant::where('user_id', $u->id)->distinct()->pluck('app_id');
         foreach (Application::whereIn('id', $appIds)->get() as $app) {
             self::emit($app, $type, ['user' => self::user($u)] + $extra);
+        }
+    }
+
+    /**
+     * Apps that may still hold this person's id: the ones they can use now, and the ones they used or had access to
+     * before (from the audit trail, as their grants there are gone). Call before deleting an account.
+     */
+    public static function appIdsFor(User $u): array
+    {
+        return Grant::where('user_id', $u->id)->pluck('app_id')
+            ->merge(AuditEvent::where('subject_type', 'user')->where('subject_id', $u->id)->whereNotNull('app_id')->distinct()->pluck('app_id'))
+            ->unique()->values()->all();
+    }
+
+    /**
+     * The account is gone for good: apps must let go of its id, or the same person signing up again with the same email
+     * is refused as somebody else. Only the id is sent. Record it last, after access.removed.
+     */
+    public static function userDeleted(User $u, array $appIds): void
+    {
+        foreach (Application::whereIn('id', $appIds)->get() as $app) {
+            self::emit($app, 'user.deleted', ['user' => ['id' => $u->sub(), 'status' => 'deleted']]);
         }
     }
 }
