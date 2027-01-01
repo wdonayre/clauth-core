@@ -223,7 +223,7 @@ sign-in button again brings them to the code page. Before, it showed the passwor
 
 ## Deleting an account tells the apps
 
-**Status:** Built 2027-01-02, not live yet.
+**Status:** Live since v0.37.0 (2027-01-02).
 
 **What it does:** when a Clauth owner deletes an account (Users › person › Security › Delete account, or
 `DELETE /api/v1/users/{user}`), every app the person could use, or used before, gets the webhook `user.deleted` with
@@ -235,6 +235,6 @@ person signing up again with the same email is refused ("connected to a differen
 
 **Common failures + fixes:**
 - Recreated account still refused in Xpenses: check App › Webhooks › deliveries for `user.deleted` and redeliver it.
-  Accounts deleted before this was live sent nothing, so their old id has to be cleared in the app by hand.
+  Accounts deleted before v0.37.0 sent nothing, so their old id has to be cleared in the app by hand.
 - One person with two *active* Clauth accounts is a different case: nothing was deleted. They sign in with the one the
   app is connected to.
