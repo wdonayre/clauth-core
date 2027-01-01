@@ -201,13 +201,43 @@ class ProviderSignupTest extends ClauthTestCase
         $admin->organizations()->attach($this->cbg->id, ['role' => 'owner', 'joined_at' => now()]);
         $this->makeUser('bo@cakesbygrace.ph', ['status' => 'disabled']);
         $this->makeUser('ana@cakesbygrace.ph', ['status' => 'invited', 'password' => null]);
-        foreach (['maria' => 'link_first', 'bo' => 'disabled', 'ana' => 'invited'] as $who => $error) {
+        foreach (['maria' => 'link_after', 'bo' => 'disabled', 'ana' => 'invited'] as $who => $error) {
             $this->flushSession();
             $this->facebook();
             $this->prove("$who@cakesbygrace.ph")->assertRedirect(self::MAIN."/login?social_error=$error");
         }
         $this->assertGuest();
         $this->assertSame(0, SocialIdentity::count());
+    }
+
+    public function test_an_admins_facebook_is_linked_after_their_usual_sign_in(): void
+    {
+        $secret = TwoFactor::newSecret();
+        $admin = $this->makeUser();
+        $admin->organizations()->attach($this->cbg->id, ['role' => 'owner', 'joined_at' => now()]);
+        $admin->forceFill(['two_factor_secret' => $secret, 'two_factor_confirmed_at' => now()])->save();
+        $this->facebook();
+        $this->prove('maria@cakesbygrace.ph')->assertRedirect(self::MAIN.'/login?social_error=link_after');
+        $this->keep($this->get(self::MAIN.'/login?social_error=link_after'))->assertSee('we need your usual sign-in once');
+        $this->keep($this->post(self::MAIN.'/login', ['email' => 'maria@cakesbygrace.ph', 'password' => self::PASSWORD]))->assertRedirect(self::MAIN.'/login/2fa');
+        $this->assertSame(0, SocialIdentity::count(), 'not before 2-step');
+        $this->keep($this->post(self::MAIN.'/login/2fa', ['code' => TwoFactor::engine()->getCurrentOtp($secret)]))->assertRedirect();
+        $this->assertAuthenticatedAs($admin);
+        $this->assertDatabaseHas('social_identities', ['user_id' => $admin->id, 'provider' => 'facebook', 'provider_id' => 'fb-1']);
+        $this->keep($this->get(self::MAIN.'/account'))->assertSee('Facebook linked.');
+    }
+
+    public function test_a_waiting_facebook_is_not_linked_to_someone_else_who_signs_in(): void
+    {
+        $admin = $this->makeUser();
+        $admin->organizations()->attach($this->cbg->id, ['role' => 'owner', 'joined_at' => now()]);
+        $other = $this->makeUser('bo@cakesbygrace.ph');
+        $this->facebook();
+        $this->prove('maria@cakesbygrace.ph');
+        $this->keep($this->post(self::MAIN.'/login', ['email' => 'bo@cakesbygrace.ph', 'password' => self::PASSWORD]));
+        $this->assertAuthenticatedAs($other);
+        $this->assertSame(0, SocialIdentity::count());
+        $this->assertNull(session('login.link_after'));
     }
 
     public function test_sign_up_closed_turns_new_people_away(): void

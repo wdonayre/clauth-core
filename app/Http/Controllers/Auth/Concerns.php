@@ -125,6 +125,20 @@ trait Concerns
         return $this->completeLogin($request, $user, ['pwd'], false);
     }
 
+    /** They proved a provider account was theirs, then signed in their usual way: link it now (ProviderSignupController::existing). */
+    private function linkWaitingProvider(Request $request, User $user): void
+    {
+        $w = $request->session()->pull(ProviderSignupController::LINK_AFTER);
+        if (! $w || $w['user_id'] !== $user->id || time() - $w['at'] > 1800
+            || ! \App\Models\Connection::where('key', $w['provider'])->where('status', 'active')->exists()
+            || \App\Models\SocialIdentity::where('provider', $w['provider'])->where('provider_id', $w['id'])->exists()) {
+            return;
+        }
+        $user->socialIdentities()->updateOrCreate(['provider' => $w['provider']], ['provider_id' => $w['id'], 'email' => $w['email']]);
+        \App\Services\Audit::log('security.social_linked', 'security', $user, after: ['provider' => $w['provider'], 'email' => $w['email'], 'via' => 'sign-in'], actorId: $user->id, actorType: 'user');
+        $request->session()->flash('status', "{$w['label']} linked. You can now use “Continue with {$w['label']}”.");
+    }
+
     /** Sign the user in for real. $mfa = second factor verified (or trusted device). */
     protected function completeLogin(Request $request, User $user, array $amr, bool $mfa, bool $trustDevice = false)
     {
@@ -154,6 +168,8 @@ trait Concerns
             $request->session()->put('url.intended', $intended);
         }
         $user->forceFill(['failed_logins' => 0, 'locked_until' => null, 'last_login_at' => now()])->save();
+
+        $this->linkWaitingProvider($request, $user);
 
         // Device bookkeeping: new-device email + optional "trust this device".
         $token = $this->deviceToken($request);

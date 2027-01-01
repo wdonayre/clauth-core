@@ -56,8 +56,8 @@ From the archive a Clauth owner restores it (everything comes back as it was) or
 
 ## Sign in and sign up with Google or Facebook
 
-**Status:** Live since v0.35.0 (2027-01-01). The buttons stay hidden until the keys are added (neither was set in
-production on that date). Before this, both only worked for people who already had an account.
+**Status:** Live since v0.35.0 (2027-01-01). Google's keys were added the same day; the Facebook
+button stays hidden until its keys are added. Before this, both only worked for people who already had an account.
 
 **What it does:** People press "Continue with Google" or "Continue with Facebook" instead of typing a password. Someone
 new confirms their name, agrees to the terms and gets an account.
@@ -85,8 +85,9 @@ new confirms their name, agrees to the terms and gets an account.
 - *I signed up with Google. How do I get a password?* "Forgot password?" on the sign-in page sets one.
 
 **Common failures + fixes:**
-- *"Sign in with your password first, then link this account":* the person manages an organization. They link Facebook from
-  My account, signed in; an emailed code isn't enough for them.
+- *"This account manages an organization, so we need your usual sign-in once":* after the emailed code, an admin signs in
+  their usual way (with 2-step) in the same browser within 30 minutes, and Facebook is linked for them. Changed in v0.35.1:
+  before, they were turned away ("Sign in with your password first") and had to link it from My account, which still works.
 - *Google says "redirect_uri_mismatch", or Facebook "URL blocked":* the redirect URL at the provider must match exactly.
 - *Facebook works only for you:* the Meta app is still in development mode. Publish it, and check `email` is allowed.
 - *"Sign-in with that provider didn't finish":* wrong or expired secret, or Meta retired the API version. See

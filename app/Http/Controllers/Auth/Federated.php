@@ -33,6 +33,7 @@ trait Federated
         'no_account' => 'There’s no Clauth account for that sign-in. Ask your admin for an invite.',
         'unverified' => 'That provider hasn’t verified your email address, so we can’t use it to sign you in.',
         'link_first' => 'Sign in with your password first, then link this account under My account.',
+        'link_after' => 'This account manages an organization, so we need your usual sign-in once. Sign in below and we’ll link the two for you.',
         'invited' => 'Your account isn’t set up yet. Use the link in your invite email first.',
         'disabled' => 'This account is turned off. Ask your admin.',
         'failed' => 'Sign-in with that provider didn’t finish. Please try again.',

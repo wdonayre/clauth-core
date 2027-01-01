@@ -15,8 +15,8 @@ use Illuminate\Http\Request;
  * (Federated::toProviderSignup put what the provider said in the session). Always on the main domain.
  *
  *   1. Email: only when the provider doesn't vouch for it (Facebook never does, and may not have one): a code proves it.
- *   2. The proved address already has an account: link the provider and sign in, 2-step as usual. Not for people who
- *      manage an organization: they link it from My account, signed in.
+ *   2. The proved address already has an account: link the provider and sign in, 2-step as usual. People who
+ *      manage an organization sign in their usual way first (a code isn't enough); completeLogin then links it.
  *   3. Nobody has it: name + terms, then the account is created under the same rules as sign-up with a password.
  *
  * Nothing is created before step 3, so a wrong click ("I have an account with another email") leaves nothing behind.
@@ -26,6 +26,9 @@ class ProviderSignupController
     use CreatesAccounts, Federated;
 
     private const MINUTES = 30;
+
+    /** Session: a proved provider account waiting for its owner's usual sign-in (completeLogin links it). */
+    public const LINK_AFTER = 'login.link_after';
 
     /** What the provider said, while it's still fresh; null = start again. */
     private function pending(Request $request): ?array
@@ -151,7 +154,6 @@ class ProviderSignupController
             $user->status === 'invited' => 'invited',
             $user->status === 'disabled' => 'disabled',
             $owner !== null && $owner !== $user->id => 'failed',
-            $owner === null && $user->isAdmin() => 'link_first',
             default => null,
         };
         if ($fail) {
@@ -159,6 +161,14 @@ class ProviderSignupController
         }
         if ($user->isLocked()) {
             return $this->toLocked($request, $user);
+        }
+        if ($owner === null && $user->isAdmin()) {
+            $request->session()->put(self::LINK_AFTER, ['user_id' => $user->id, 'provider' => $p['provider'], 'label' => $p['label'], 'id' => $p['id'], 'email' => $p['provider_email'], 'at' => time()]);
+            if ($p['back']) {
+                $request->session()->put('url.intended', "https://{$p['back']}/login?sso=1");
+            }
+
+            return $this->federatedFail(null, 'link_after'); // on the main domain, where the session remembers it
         }
 
         return $this->federatedSignIn($request, $user, $p['provider'], $p['id'], $p['provider_email'], Connection::where('key', $p['provider'])->first(), $p['back']);
