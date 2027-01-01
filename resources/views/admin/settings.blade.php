@@ -33,6 +33,8 @@
           @endif
         </div>
         <label class="sw"><input type="checkbox" form="{{ $F }}" name="require_mfa_admin_tiers" value="1" @checked($s['require_mfa_admin_tiers']) aria-label="Require 2-step for app owners and admins"><span></span></label></div>
+      <div class="set"><div><b>Skip 2-step with Google or Facebook</b><p>A linked Google or Facebook account signs in without the 2-step code — everyone, admins included, and apps that require 2-step. Whoever controls that Google or Facebook account gets in, so protect it with its own 2-step. Passwords still need the code.</p></div>
+        <label class="sw"><input type="checkbox" form="{{ $F }}" name="provider_skips_two_step" value="1" @checked($s['provider_skips_two_step']) aria-label="Skip 2-step with Google or Facebook"><span></span></label></div>
       <div class="set"><div><b>Block passwords found in data breaches</b><p>Checked privately against known leaks when a password is set.</p></div>
         <label class="sw"><input type="checkbox" form="{{ $F }}" name="breached_password_check" value="1" @checked($s['breached_password_check']) aria-label="Block breached passwords"><span></span></label></div>
       <div class="set"><div><b>Minimum password length</b></div>

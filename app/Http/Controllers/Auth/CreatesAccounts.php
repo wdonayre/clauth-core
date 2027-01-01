@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Auth;
 
 use App\Models\AccessProfile;
 use App\Models\Application;
+use App\Models\Connection;
 use App\Models\User;
 use App\Services\Access;
 use App\Services\Audit;
 use App\Services\Claims;
+use App\Services\Connections;
 use App\Services\Limits;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -81,10 +83,12 @@ trait CreatesAccounts
         } elseif ($mode === 'account' && ! $app && ! $request->session()->has('url.intended')) {
             $request->session()->put('url.intended', route('welcome'));
         }
-        if ($mode === 'app' && Claims::mfaRequired($user, $app)) {
+        $via = (string) $request->session()->get('login.via');
+        $skip = $amr === ['fed'] && Connections::skipsTwoStep($via, Connection::where('key', $via)->first());
+        if ($mode === 'app' && ! $skip && Claims::mfaRequired($user, $app)) {
             return redirect()->route('login.mfa.setup');
         }
 
-        return $this->completeLogin($request, $user->fresh(), $amr, false);
+        return $this->completeLogin($request, $user->fresh(), $amr, $skip);
     }
 }

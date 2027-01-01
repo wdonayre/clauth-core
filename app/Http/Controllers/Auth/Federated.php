@@ -23,7 +23,8 @@ use Illuminate\Support\Str;
  * or — for an organization's own provider with "create accounts" on — new people from that organization's email
  * domains. Someone new who came through Google or a platform provider goes to ProviderSignupController, under the same
  * sign-up rules as with a password (signupMode); so does a platform provider's unconfirmed email (Facebook), which is
- * proved with a code first. 2-step rules apply exactly as after a password.
+ * proved with a code first. 2-step rules apply as after a password, unless Connections::skipsTwoStep (Google and Facebook,
+ * Settings › provider_skips_two_step): then an already linked account gets in without the code.
  */
 trait Federated
 {
@@ -155,11 +156,18 @@ trait Federated
         if ($user->isLocked()) {
             return $this->toLocked($request, $user);
         }
-        if (! $identity) {
-            $identity = $user->socialIdentities()->updateOrCreate(['provider' => $provider], ['provider_id' => $id, 'email' => $email]);
-            Audit::log('security.social_linked', 'security', $user, after: ['provider' => $provider, 'email' => $email, 'via' => 'sign-in'], actorId: $user->id, actorType: 'user');
+        $twoStep = Claims::mfaRequired($user, $this->flowApp($request));
+        if (! $identity && $twoStep) {
+            // New link to an account that uses 2-step: only once the code is right (completeLogin), or a proved email
+            // alone would be enough to get in next time through a provider that skips the code.
+            $request->session()->put(ProviderSignupController::LINK_AFTER, ['user_id' => $user->id, 'provider' => $provider, 'label' => $conn?->name ?? Str::headline($provider), 'id' => $id, 'email' => $email, 'at' => time()]);
+        } else {
+            if (! $identity) {
+                $identity = $user->socialIdentities()->updateOrCreate(['provider' => $provider], ['provider_id' => $id, 'email' => $email]);
+                Audit::log('security.social_linked', 'security', $user, after: ['provider' => $provider, 'email' => $email, 'via' => 'sign-in'], actorId: $user->id, actorType: 'user');
+            }
+            $identity->forceFill(['last_used_at' => now(), 'email' => $email ?: $identity->email])->save();
         }
-        $identity->forceFill(['last_used_at' => now(), 'email' => $email ?: $identity->email])->save();
         $conn?->forceFill(['last_used_at' => now()])->save();
 
         $remember = (bool) $request->session()->get('login.remember', false);
@@ -170,12 +178,18 @@ trait Federated
         if ($back) {
             $request->session()->put('url.intended', "https://$back/login?sso=1");
         }
-        if (Claims::mfaRequired($user, $this->flowApp($request))) {
+        if ($twoStep) {
+            if ($user->hasSecondFactor() && $this->isTrustedDevice($request, $user)) {
+                return $this->completeLogin($request, $user, ['fed'], true);
+            }
+            if ($identity && Connections::skipsTwoStep($provider, $conn)) {
+                // No "Keep me signed in" here: a session restarted from it has no 2-step and would ask for the code.
+                $request->session()->put('login.remember', false);
+
+                return $this->completeLogin($request, $user, ['fed'], true);
+            }
             if (! $user->hasSecondFactor()) {
                 return redirect()->route('login.mfa.setup');
-            }
-            if ($this->isTrustedDevice($request, $user)) {
-                return $this->completeLogin($request, $user, ['fed'], true);
             }
 
             return redirect()->route('login.mfa');
@@ -222,12 +236,13 @@ trait Federated
         if ($invite->require_mfa) {
             $request->session()->put('invite_require_mfa', true);
         }
-        if (! $user->mfa_exempt) {
+        $skip = Connections::skipsTwoStep($provider, $conn);
+        if (! $user->mfa_exempt && ! $skip) {
             return redirect()->route('login.mfa.setup');
         }
         $request->session()->forget(['invite.flow', 'invite_require_mfa']);
 
-        return $this->completeLogin($request, $user, ['fed'], false);
+        return $this->completeLogin($request, $user, ['fed'], $skip);
     }
 
     /** Back to the page the person started on (sign-in, or their invite), with a fixed message (never text from outside). */

@@ -177,6 +177,28 @@ Scheduled when `CLBRAIN_URL` is set: send every minute, stuck daily 07:00, prune
 
 ---
 
+## Skip 2-step with Google or Facebook
+
+**Status:** Live from v0.36.0. A switch, off on new installs.
+
+**What it does:** Signing in with an already linked Google or Facebook account doesn't ask for the authenticator code.
+
+**Where to find it:** Console › Settings › Sign-in & security › "Skip 2-step with Google or Facebook".
+
+**Who it's for:** Clauth owners set it. It applies to everyone: admins, the console, and apps that require 2-step.
+
+**Common questions:**
+- *Is it safe?* Whoever controls the Google or Facebook account gets in, so turn on 2-step there. A password still needs the code.
+- *Why was I asked once?* The first time a provider is linked to an account with 2-step, the code is asked. Linking from My
+  account counts. After that it isn't.
+- *Other providers?* Apple, Microsoft and an organization's own provider still ask for the code.
+
+**Common failures + fixes:**
+- *Still asked for a code:* check the switch, that the provider shows as linked in My account, and that they didn't use a password.
+- *Signed out after being idle although "Keep me signed in" was ticked:* expected when the code was skipped; press the button again.
+
+**Related settings / data:** setting `provider_skips_two_step`, `social_identities`, `connections` (type `meta`, platform only).
+
 ## Sign-in continues at the 2-step code
 
 **Status:** Live since v0.34.4 (2026-12-29).

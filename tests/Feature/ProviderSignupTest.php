@@ -191,6 +191,9 @@ class ProviderSignupTest extends ClauthTestCase
         $this->facebook()->assertRedirect(self::MAIN.'/signup/provider');
         $this->prove('maria@cakesbygrace.ph')->assertRedirect(self::MAIN.'/login/2fa');
         $this->assertGuest();
+        $this->assertSame(0, SocialIdentity::count(), 'not before the 2-step code');
+        $this->keep($this->post(self::MAIN.'/login/2fa', ['code' => TwoFactor::engine()->getCurrentOtp($u->two_factor_secret)]));
+        $this->assertAuthenticatedAs($u);
         $this->assertDatabaseHas('social_identities', ['user_id' => $u->id, 'provider' => 'facebook', 'provider_id' => 'fb-1']);
         $this->assertSame(1, User::count());
     }
@@ -238,6 +241,63 @@ class ProviderSignupTest extends ClauthTestCase
         $this->assertAuthenticatedAs($other);
         $this->assertSame(0, SocialIdentity::count());
         $this->assertNull(session('login.link_after'));
+    }
+
+    private function adminWithTwoStep(): User
+    {
+        $u = $this->makeUser('maria@cakesbygrace.ph', ['clauth_role' => 'owner']);
+        $u->forceFill(['two_factor_secret' => TwoFactor::newSecret(), 'two_factor_confirmed_at' => now()])->save();
+
+        return $u;
+    }
+
+    public function test_linked_google_or_facebook_skips_two_step_when_the_setting_is_on(): void
+    {
+        $u = $this->adminWithTwoStep();
+        SocialIdentity::create(['user_id' => $u->id, 'provider' => 'facebook', 'provider_id' => 'fb-1']);
+        SocialIdentity::create(['user_id' => $u->id, 'provider' => 'google', 'provider_id' => 'g-1']);
+        $this->facebook()->assertRedirect(self::MAIN.'/login/2fa'); // off by default
+        $this->assertGuest();
+        Settings::set(['provider_skips_two_step' => true]);
+        foreach (['facebook', 'google'] as $p) {
+            $this->flushSession();
+            ($p === 'facebook' ? $this->facebook() : $this->google('g-1', 'maria@cakesbygrace.ph'))->assertRedirect(self::MAIN.'/account');
+            $this->assertAuthenticatedAs($u);
+            $this->assertSame(['fed'], session('auth.amr'), 'apps are told it was a provider, not a 2-step code');
+            $this->keep($this->get(self::MAIN.'/admin'))->assertOk();
+            auth()->logout();
+        }
+        // A password still needs the code.
+        $this->flushSession();
+        $this->keep($this->post(self::MAIN.'/login', ['email' => 'maria@cakesbygrace.ph', 'password' => self::PASSWORD]))->assertRedirect(self::MAIN.'/login/2fa');
+    }
+
+    public function test_a_new_link_still_needs_the_code_once_even_when_two_step_is_skipped(): void
+    {
+        Settings::set(['provider_skips_two_step' => true]);
+        $u = $this->makeUser();
+        $u->forceFill(['two_factor_secret' => TwoFactor::newSecret(), 'two_factor_confirmed_at' => now()])->save();
+        foreach ([1, 2] as $try) { // giving up at the code and trying again doesn't get past it
+            $this->flushSession();
+            $this->google('g-1', 'maria@cakesbygrace.ph')->assertRedirect(self::MAIN.'/login/2fa');
+            $this->assertGuest();
+            $this->assertSame(0, SocialIdentity::count());
+        }
+        $this->keep($this->post(self::MAIN.'/login/2fa', ['code' => TwoFactor::engine()->getCurrentOtp($u->two_factor_secret)]));
+        $this->assertDatabaseHas('social_identities', ['user_id' => $u->id, 'provider' => 'google', 'provider_id' => 'g-1']);
+        auth()->logout();
+        $this->flushSession();
+        $this->google('g-1', 'maria@cakesbygrace.ph')->assertRedirect(self::MAIN.'/account');
+    }
+
+    public function test_an_organizations_own_provider_never_skips_two_step(): void
+    {
+        Settings::set(['provider_skips_two_step' => true]);
+        $c = Connection::firstWhere('key', 'facebook');
+        $this->assertTrue(\App\Services\Connections::skipsTwoStep('facebook', $c));
+        $c->organization_id = $this->cbg->id;
+        $this->assertFalse(\App\Services\Connections::skipsTwoStep('facebook', $c));
+        $this->assertFalse(\App\Services\Connections::skipsTwoStep('okta', new Connection(['type' => 'oidc'])));
     }
 
     public function test_sign_up_closed_turns_new_people_away(): void

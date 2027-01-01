@@ -12,6 +12,9 @@ class Settings
         'require_mfa_everyone' => false,
         // Anyone holding an owner- or admin-tier role in any app must use 2-step (SPEC-roles §10.2).
         'require_mfa_admin_tiers' => false,
+        // Signing in with a linked Google or Facebook account doesn't ask for the 2-step code, for anyone (admins too):
+        // whoever controls that Google or Facebook account gets in. Off = the code is asked as after a password.
+        'provider_skips_two_step' => false,
         'password_min_length' => 12,
         'breached_password_check' => true,
         'lockout_attempts' => 5,

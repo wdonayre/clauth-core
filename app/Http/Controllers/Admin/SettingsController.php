@@ -47,6 +47,7 @@ class SettingsController
         $data = $request->validate([
             'require_mfa_everyone' => 'boolean',
             'require_mfa_admin_tiers' => 'boolean',
+            'provider_skips_two_step' => 'boolean',
             'password_min_length' => 'required|integer|min:8|max:64',
             'breached_password_check' => 'boolean',
             'lockout_attempts' => 'required|integer|min:3|max:20',
@@ -61,7 +62,7 @@ class SettingsController
             'legal_reviewed' => 'boolean',
             'account_signup' => 'boolean',
         ]);
-        foreach (['require_mfa_everyone', 'require_mfa_admin_tiers', 'breached_password_check', 'new_device_email', 'legal_reviewed', 'account_signup', 'email_code_signin', 'sms_signin'] as $b) {
+        foreach (['require_mfa_everyone', 'require_mfa_admin_tiers', 'provider_skips_two_step', 'breached_password_check', 'new_device_email', 'legal_reviewed', 'account_signup', 'email_code_signin', 'sms_signin'] as $b) {
             $data[$b] = $request->boolean($b);
         }
         $before = array_intersect_key(Settings::all(), $data);

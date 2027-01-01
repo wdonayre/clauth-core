@@ -67,6 +67,7 @@ class MiscController
             'new_device_email' => 'sometimes|boolean', 'support_email' => 'sometimes|email',
             'email_code_signin' => 'sometimes|boolean', 'sms_signin' => 'sometimes|boolean', 'sms_daily_cap' => 'sometimes|integer|min:0|max:100000',
         ]);
+        // provider_skips_two_step is console-only too (it relaxes sign-in for everyone).
         // legal_reviewed stays a console-only switch: it opens Clauth to outside organizations.
         $before = array_intersect_key(Settings::all(), $data);
         Settings::set($data);

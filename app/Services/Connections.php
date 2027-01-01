@@ -195,6 +195,12 @@ class Connections
         return $key;
     }
 
+    /** Signing in through this provider needs no 2-step code: Google and the platform's own Facebook, when the setting is on. */
+    public static function skipsTwoStep(string $provider, ?Connection $c): bool
+    {
+        return Settings::get('provider_skips_two_step') && ($c ? $c->type === 'meta' && ! $c->organization_id : $provider === 'google');
+    }
+
     /** Sign-in buttons for this page: platform ones, plus the connections of organizations the app or domain belongs to. */
     public static function buttons(?Application $app, ?AppDomain $domain)
     {

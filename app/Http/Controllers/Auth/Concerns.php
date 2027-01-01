@@ -130,7 +130,7 @@ trait Concerns
     {
         $w = $request->session()->pull(ProviderSignupController::LINK_AFTER);
         if (! $w || $w['user_id'] !== $user->id || time() - $w['at'] > 1800
-            || ! \App\Models\Connection::where('key', $w['provider'])->where('status', 'active')->exists()
+            || ! (SocialController::enabled($w['provider']) || \App\Models\Connection::where('key', $w['provider'])->where('status', 'active')->exists())
             || \App\Models\SocialIdentity::where('provider', $w['provider'])->where('provider_id', $w['id'])->exists()) {
             return;
         }
