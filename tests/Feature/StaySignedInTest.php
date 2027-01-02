@@ -42,6 +42,10 @@ class StaySignedInTest extends ClauthTestCase
         $result = $this->authorizeCode();
         $this->assertIsArray($result, is_array($result) ? '' : 'expected an authorization code, got a redirect to '.$result->headers->get('Location'));
         $this->assertNotEmpty($result[0]);
+
+        // An app asking quietly (prompt=none: Xpenses opening already signed in) gets the same answer.
+        session()->forget('auth.mfa');
+        $this->assertNotEmpty($this->authorizeCode(extra: ['prompt' => 'none'])[0] ?? null);
     }
 
     public function test_untrusted_device_still_asks_for_the_code(): void
@@ -51,6 +55,7 @@ class StaySignedInTest extends ClauthTestCase
         $this->trustDevice($user, trusted: false);
         $this->actingAs($user);
 
+        $this->assertSame('login_required', $this->authorizeCode(extra: ['prompt' => 'none'])[3]['error'] ?? null);
         $this->authorizeCode()->assertRedirect(route('login.mfa'));
     }
 

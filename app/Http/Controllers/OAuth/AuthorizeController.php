@@ -82,6 +82,12 @@ class AuthorizeController
         $user = $request->user();
         $verified = $user && ($request->session()->get('auth.mfa', false) || ! Claims::mfaRequired($user, $app));
 
+        if ($user && ! $verified && $this->onTrustedDevice($request, $user)) {
+            // Clauth's own session restarted from "Keep me signed in": the 2-step flag is gone, but a device the
+            // person trusted after a 2-step code stays trusted (same rule as the password sign-in; never for admins).
+            $request->session()->put('auth.mfa', true);
+            $verified = true;
+        }
         if ($prompt->contains('none') && ! $verified) {
             return $this->deny($server, $authRequest, $request, 'login_required');
         }
@@ -109,12 +115,6 @@ class AuthorizeController
                 'login.policy_notice' => "{$app->name} asks you to sign in another way."]);
 
             return redirect()->route('login');
-        }
-        if (! $verified && $this->onTrustedDevice($request, $user)) {
-            // Clauth's own session restarted from "Keep me signed in": the 2-step flag is gone, but a device the
-            // person trusted after a 2-step code stays trusted (same rule as the password sign-in; never for admins).
-            $request->session()->put('auth.mfa', true);
-            $verified = true;
         }
         if (! $verified) {
             $request->session()->put('url.intended', $request->fullUrl());
