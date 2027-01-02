@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
  *   clauth:domains cert-result <host> --ok | --failed="message"     (per-host mode: one domain's certificate)
  *   clauth:domains nginx-conf <host> [--tls]                        (per-host mode: the host's nginx server block)
  *   clauth:domains brand <host> [--panel=#rrggbb] [--heading=] [--text=] | --off   the address carries its one app's own brand
+ *   clauth:domains clauth-button <host> [--off]   show "Continue with Clauth" on such an address
  */
 class DomainsCommand extends Command
 {
@@ -60,6 +61,8 @@ class DomainsCommand extends Command
                 break;
             case 'brand':
                 return $this->appBrand(strtolower((string) $this->argument('host')));
+            case 'clauth-button':
+                return $this->clauthButton(strtolower((string) $this->argument('host')));
             case 'nginx-conf':
                 $host = strtolower((string) $this->argument('host'));
                 if (! in_array($host, Domains::mainAliases(), true) && ! AppDomain::where('host', $host)->whereIn('status', AppDomain::IN_NGINX)->exists()) {
@@ -93,10 +96,29 @@ class DomainsCommand extends Command
         }
         $before = $d->app_brand;
         $d->update(['app_brand' => $this->option('off') ? null : ['panel' => $this->option('panel'),
-            'heading' => Str::limit((string) $this->option('heading'), 80, ''), 'text' => Str::limit((string) $this->option('text'), 200, '')]]);
+            'heading' => Str::limit((string) $this->option('heading'), 80, ''), 'text' => Str::limit((string) $this->option('text'), 200, '')]
+            + array_intersect_key($before ?? [], ['clauth_button' => 1])]);
         Domains::flush($host);
         Audit::log('domain.app_brand', 'apps', $d->apps->first(), before: ['app_brand' => $before], after: ['app_brand' => $d->app_brand], orgId: $d->organization_id, actorType: 'system');
         $this->line("$host: ".($d->app_brand === null ? "the organization's brand" : "{$d->apps->first()->name}'s own brand"));
+
+        return self::SUCCESS;
+    }
+
+    /** "Continue with Clauth" on an address that carries its app's own brand. Clauth owner only: runs on the server. */
+    private function clauthButton(string $host): int
+    {
+        $d = AppDomain::with('apps')->where('host', $host)->first();
+        if (! $d || ! $d->ownBrandApp()) {
+            $this->error($d ? "$host doesn't carry its app's own brand: its sign-in form already is Clauth's." : "Unknown domain $host");
+
+            return self::FAILURE;
+        }
+        $before = $d->app_brand;
+        $d->update(['app_brand' => ['clauth_button' => ! $this->option('off')] + $before]);
+        Domains::flush($host);
+        Audit::log('domain.app_brand', 'apps', $d->apps->first(), before: ['app_brand' => $before], after: ['app_brand' => $d->app_brand], orgId: $d->organization_id, actorType: 'system');
+        $this->line("$host: Continue with Clauth is ".($d->clauthButton() ? 'on' : 'off'));
 
         return self::SUCCESS;
     }

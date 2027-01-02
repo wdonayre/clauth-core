@@ -68,6 +68,15 @@ class AppDomain extends Model
         return $this->app_brand !== null && $this->apps->count() === 1 ? $this->apps->first() : null;
     }
 
+    /**
+     * "Continue with Clauth" on this address (`clauth:domains clauth-button`). Only for an address that carries its
+     * app's own brand: everywhere else the email form already says it is Clauth's.
+     */
+    public function clauthButton(): bool
+    {
+        return ! empty($this->app_brand['clauth_button']) && $this->ownBrandApp() !== null;
+    }
+
     /** What the page says when it isn't for a specific app ("Continue to Alab Apparel"). */
     public function brandName(): string
     {

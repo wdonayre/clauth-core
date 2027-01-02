@@ -61,6 +61,24 @@ class AppBrandDomainTest extends ClauthTestCase
         $this->assertStringContainsString('Powered by', $this->loginPage(rtrim(config('app.url'), '/')));
     }
 
+    public function test_continue_with_clauth_shows_only_once_switched_on_and_below_the_form(): void
+    {
+        $this->domain();
+        $this->artisan('clauth:domains', ['action' => 'clauth-button', 'host' => self::HOST])->assertFailed(); // no own brand yet
+        $this->brandOn();
+        $this->get('https://'.self::HOST.'/login/clauth')->assertNotFound();
+        $this->artisan('clauth:domains', ['action' => 'clauth-button', 'host' => self::HOST])->assertSuccessful();
+        $html = $this->loginPage('https://'.self::HOST);
+        $this->assertStringContainsString('Continue with Clauth', $html);
+        $this->assertGreaterThan(strpos($html, 'name="password"'), strpos($html, 'Continue with Clauth'));
+        $this->assertStringNotContainsString('Continue with Clauth', $this->loginPage(rtrim(config('app.url'), '/')));
+
+        $this->brandOn(); // changing the look keeps the button
+        $this->assertTrue(AppDomain::first()->clauthButton());
+        $this->artisan('clauth:domains', ['action' => 'clauth-button', 'host' => self::HOST, '--off' => true])->assertSuccessful();
+        $this->assertStringNotContainsString('Clauth', $this->loginPage('https://'.self::HOST));
+    }
+
     public function test_an_address_shared_by_two_apps_keeps_the_organizations_brand(): void
     {
         $d = $this->domain();

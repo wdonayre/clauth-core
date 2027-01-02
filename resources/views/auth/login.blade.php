@@ -28,10 +28,16 @@
   </form>
   @endif
   @if(! empty($codeSignIn))<div class="links center"><a href="{{ ($preview ?? false) ? '#' : url('/login/code') }}">{{ __('Sign in with a one-time code instead') }}</a></div>@endif
-  @if((! empty($google) || count($connections ?? [])) && ($passwordForm ?? true))
+  @if((! empty($google) || count($connections ?? []) || ! empty($clauthButton)) && ($passwordForm ?? true))
     <div class="or" role="separator">{{ __('or') }}</div>
   @endif
   @include('auth._providers', ['query' => ''])
+  @if(! empty($clauthButton))
+    <a class="btn-auth sec" href="{{ url('/login/clauth') }}">
+      <svg width="20" height="20" viewBox="22 22 76 76" aria-hidden="true"><path d="M84.51 39.43A32 32 0 1 0 84.51 80.57" fill="none" stroke="currentColor" stroke-width="12"/><circle cx="60" cy="54" r="8" fill="#0E7490"/><path d="M55.5 57h9l2.5 16h-14z" fill="#0E7490"/></svg>
+      {{ __('Continue with :name', ['name' => 'Clauth']) }}
+    </a>
+  @endif
   @if(! empty($signup))
     <p class="muted small" style="text-align:center">{{ __('New here?') }} <a href="{{ ($preview ?? false) ? '#' : url('/signup') }}">{{ __('Create an account') }}</a></p>
   @else

@@ -239,3 +239,32 @@ person signing up again with the same email is refused ("connected to a differen
   Accounts deleted before v0.37.0 sent nothing, so their old id has to be cleared in the app by hand.
 - One person with two *active* Clauth accounts is a different case: nothing was deleted. They sign in with the one the
   app is connected to.
+
+---
+
+## Continue with Clauth on an app's own sign-in page
+
+**Status:** Live from v0.38.0 (2027-01-02). Off everywhere except auth.getcommy.com.
+
+**What it does:** Commy's sign-in page carries Commy's own brand and never says it is Clauth, so people with a Clauth
+account couldn't tell it was the same one. This button, under Google, takes them to Clauth's own sign-in page and brings
+them back to Commy signed in.
+
+**Where to find it:** https://auth.getcommy.com/login (Commy › **Continue to Sign in**). Switched per address, on the server:
+`php artisan clauth:domains clauth-button auth.getcommy.com` (add `--off` to hide it).
+
+**Who it's for:** everyone signing in to Commy. Only a Clauth owner with server access can switch it.
+
+**Common questions:**
+- *Is it a different account from the email and password form?* No. Both use the same Clauth account.
+- *I never see the sign-in page.* You're already signed in to Clauth, so Commy lets you straight in.
+- *Why isn't it on other apps?* Their sign-in pages already say Clauth or "Secured by Clauth".
+
+**Common failures + fixes:**
+- *"doesn't carry its app's own brand" when switching it on:* run `clauth:domains brand <host>` first; the address must
+  serve one app only.
+- *The button is missing for one sign-in:* the app asked for a fresh sign-in (`prompt=login`); it's hidden on purpose, as an
+  open Clauth session would skip that.
+
+**Related settings / data:** `app_domains.app_brand.clauth_button`; `LoginController::viaClauth`; the SSO check
+(`SsoController`); audit event `domain.app_brand`.

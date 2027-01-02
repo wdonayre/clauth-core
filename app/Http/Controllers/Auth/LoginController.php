@@ -47,8 +47,39 @@ class LoginController
 
         return view('auth.login', ['theme' => $this->theme($request), 'app' => $app, 'socialError' => $socialError]
             + $this->providerButtons($request, $app) + [
+                // Not when the app asked for a fresh sign-in: a session already open at Clauth would answer for it.
+                'clauthButton' => $domain?->clauthButton() && ! $request->session()->get('login.prompted'),
                 'codeSignIn' => LoginCodeController::available($app), 'passwordForm' => $rules['password'],
                 'signup' => ($app && $rules['registration'] === 'open') || Settings::get('account_signup'), 'policyNotice' => $request->session()->pull('login.policy_notice')]);
+    }
+
+    /**
+     * "Continue with Clauth" on an address that carries its app's own brand: over to Clauth's own sign-in page on the
+     * main domain, then back signed in through the usual SSO check (/login?sso=1). Someone already signed in there
+     * comes straight back.
+     */
+    public function viaClauth(Request $request)
+    {
+        if ($domain = $request->attributes->get('clauth.domain')) {
+            abort_unless($domain->clauthButton(), 404);
+            if ($request->session()->get('login.prompted')) {
+                return redirect()->route('login');
+            }
+
+            return redirect()->away(Domains::mainUrl('login/clauth?'.http_build_query(['back' => $domain->host])));
+        }
+        // Main domain. Only an address that shows the button may be returned to (no open redirect).
+        $back = Domains::activeFor(strtolower((string) $request->query('back')));
+        abort_unless($back?->clauthButton(), 404);
+        $return = "https://{$back->host}/login?sso=1";
+        if ($request->user()) {
+            return redirect()->away($return);
+        }
+        // Clauth's own page, not the look of an app this browser was signing in to before.
+        $request->session()->forget(['login.client_id', 'login.app_key']);
+        $request->session()->put('url.intended', $return);
+
+        return redirect()->route('login');
     }
 
     public function store(Request $request)

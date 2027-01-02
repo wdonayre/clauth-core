@@ -66,6 +66,7 @@ Route::get('/login', [LoginController::class, 'show'])->name('login');
 Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login');
 Route::get('/login/c/{key}', [Auth\ConnectionLoginController::class, 'redirect'])->where('key', '[a-z0-9-]{1,40}')->middleware('throttle:30,1')->name('login.connection');
 Route::get('/login/c/{key}/callback', [Auth\ConnectionLoginController::class, 'callback'])->where('key', '[a-z0-9-]{1,40}')->middleware('throttle:30,1')->name('login.connection.callback');
+Route::get('/login/clauth', [LoginController::class, 'viaClauth'])->middleware('throttle:30,1')->name('login.clauth');
 Route::get('/login/{provider}', [SocialController::class, 'redirect'])->whereIn('provider', SocialController::PROVIDERS)->middleware('throttle:login')->name('login.social');
 Route::get('/login/{provider}/callback', [SocialController::class, 'callback'])->whereIn('provider', SocialController::PROVIDERS)->middleware('throttle:login')->name('login.social.callback');
 Route::get('/login/locked', [LoginController::class, 'locked'])->name('login.locked');

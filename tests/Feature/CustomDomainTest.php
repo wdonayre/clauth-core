@@ -95,6 +95,7 @@ class CustomDomainTest extends ClauthTestCase
         $this->app['auth']->forgetGuards();
         $this->app['session']->forgetDrivers();          // a real browser: no session state shared between requests
         $this->app->forgetInstance('session.store');
+        $this->app->forgetInstance('redirect');           // it keeps the last request's session (url.intended)
         $r = $method === 'GET' ? $this->get($url) : $this->post($url, $data);
         foreach ($r->headers->getCookies() as $c) {
             if ($c->isCleared()) {
@@ -216,6 +217,43 @@ class CustomDomainTest extends ClauthTestCase
 
         $this->hit(self::APPD.'/oauth/logout');
         $this->hit(self::MAIN.'/account')->assertRedirect();            // ended on main as well
+    }
+
+    public function test_continue_with_clauth_signs_in_on_clauths_page_and_returns_to_the_app(): void
+    {
+        $this->activeDomain()->update(['app_brand' => ['panel' => null, 'heading' => 'Hi', 'text' => '', 'clauth_button' => true]]);
+        Domains::flush('auth.xpenses.test');
+        $user = $this->makeUser();
+        $this->grant($user, $this->cbg, 'member');
+
+        $this->hit($this->authorizeUrl(self::APPD));
+        $this->assertStringContainsString('Continue with Clauth', $this->follow($this->hit(self::APPD.'/login'))->getContent());
+        $r = $this->hit(self::APPD.'/login/clauth');
+        $this->assertSame(self::MAIN.'/login/clauth?back=auth.xpenses.test', $r->headers->get('Location'));
+        $page = $this->follow($r);
+        $this->assertStringContainsString('action="'.self::MAIN.'/login"', $page->getContent());
+        $this->assertStringContainsString('to your Clauth account', $page->getContent());
+        $r = $this->follow($this->hit(self::MAIN.'/login', 'POST', ['email' => $user->email, 'password' => self::PASSWORD]));
+        $this->assertStringStartsWith(self::REDIRECT.'?code=', $r->headers->get('Location'));
+
+        // Already signed in at Clauth: straight back, no form.
+        $this->jars['auth.xpenses.test'] = [];
+        $this->hit($this->authorizeUrl(self::APPD));
+        $r = $this->follow($this->hit(self::APPD.'/login/clauth'));
+        $this->assertStringStartsWith(self::REDIRECT.'?code=', $r->headers->get('Location'));
+
+        // The app asked for a fresh sign-in: an open Clauth session must not answer for it.
+        $this->jars['auth.xpenses.test'] = [];
+        $this->hit($this->authorizeUrl(self::APPD).'&prompt=login');
+        $this->assertStringNotContainsString('Continue with Clauth', $this->hit(self::APPD.'/login')->assertOk()->getContent());
+        $this->assertStringEndsWith('/login', $this->hit(self::APPD.'/login/clauth')->headers->get('Location'));
+
+        // Only addresses that show the button can be returned to.
+        $this->hit(self::MAIN.'/login/clauth?back=evil.example')->assertNotFound();
+        $this->hit(self::MAIN.'/login/clauth')->assertNotFound();
+        AppDomain::first()->update(['app_brand' => null]);
+        Domains::flush('auth.xpenses.test');
+        $this->hit(self::MAIN.'/login/clauth?back=auth.xpenses.test')->assertNotFound();
     }
 
     public function test_forged_or_replayed_tickets_do_not_sign_in(): void
