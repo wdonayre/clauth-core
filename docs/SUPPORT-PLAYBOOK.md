@@ -64,6 +64,7 @@ new confirms their name, agrees to the terms and gets an account.
 
 **Where to find it:**
 - People: every sign-in page and **Create an account**; My account › Security to link or unlink.
+  On the sign-in page the buttons sit below the email and password form since v0.37.1 (2027-01-02); before, they were above it.
 - Google keys: `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the server's `.env`, then `config:cache`.
 - Facebook keys: Platform sign-in & SMS › Facebook. **Manage** shows the redirect and data deletion URLs for Meta.
 - Setup guide: https://helloclauth.com/docs/sign-in-providers/ (Google, Facebook).

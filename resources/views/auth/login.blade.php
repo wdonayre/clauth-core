@@ -12,10 +12,6 @@
   @include('partials.errors')
   @if(! empty($socialError))<div class="notice bad" role="alert">{{ $socialError }}</div>@endif
   @if(! empty($policyNotice))<div class="notice info" role="status">{{ $policyNotice }}</div>@endif
-  @include('auth._providers', ['query' => ''])
-  @if((! empty($google) || count($connections ?? [])) && ($passwordForm ?? true))
-    <div class="or" role="separator">{{ __('or with email') }}</div>
-  @endif
   @if($passwordForm ?? true)
   <form class="stack" method="post" action="{{ $preview ?? false ? '#' : url('/login') }}" novalidate>
     @csrf
@@ -32,6 +28,10 @@
   </form>
   @endif
   @if(! empty($codeSignIn))<div class="links center"><a href="{{ ($preview ?? false) ? '#' : url('/login/code') }}">{{ __('Sign in with a one-time code instead') }}</a></div>@endif
+  @if((! empty($google) || count($connections ?? [])) && ($passwordForm ?? true))
+    <div class="or" role="separator">{{ __('or') }}</div>
+  @endif
+  @include('auth._providers', ['query' => ''])
   @if(! empty($signup))
     <p class="muted small" style="text-align:center">{{ __('New here?') }} <a href="{{ ($preview ?? false) ? '#' : url('/signup') }}">{{ __('Create an account') }}</a></p>
   @else

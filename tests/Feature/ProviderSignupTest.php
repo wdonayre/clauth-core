@@ -97,6 +97,12 @@ class ProviderSignupTest extends ClauthTestCase
         $this->get(self::MAIN.'/signup')->assertOk()->assertSee('Continue with Google')->assertSee('Continue with Facebook')->assertSee('or with email');
     }
 
+    public function test_sign_in_page_puts_email_first_and_the_buttons_below(): void
+    {
+        $this->get(self::MAIN.'/login')->assertOk()
+            ->assertSeeInOrder(['name="email"', 'name="password"', 'type="submit"', 'class="or"', 'Continue with Google', 'Continue with Facebook', 'New here?'], false);
+    }
+
     public function test_google_creates_an_account_after_name_and_terms(): void
     {
         $this->google('g-1', 'new@gmail.com')->assertRedirect(self::MAIN.'/signup/provider');
