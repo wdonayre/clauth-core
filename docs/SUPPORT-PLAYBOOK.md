@@ -268,3 +268,17 @@ them back to Commy signed in.
 
 **Related settings / data:** `app_domains.app_brand.clauth_button`; `LoginController::viaClauth`; the SSO check
 (`SsoController`); audit event `domain.app_brand`.
+
+## Signing in from a phone app: stuck on the code page, or "419 Page Expired"
+
+**Status:** Fixed in v0.38.1 (2027-01-02).
+
+**What happened:** after Sign in or Verify, the browser must follow redirects into the app (`xpenses://…`). The page's
+security policy (`form-action`) didn't list that kind of link, so the browser silently stayed on the same page although
+the code was accepted. Pressing Verify again then gave "419 Page Expired". Signing in without typing anything worked.
+
+**Common failures + fixes:**
+- A new phone app gets stuck the same way: if its own server finishes the sign-in, add its link scheme to
+  `CLAUTH_PHONE_APP_SCHEMES` (comma-separated, default `xpenses`; keep the ones already there) and run
+  `php artisan config:cache`. An app that registered its link as a redirect address in Clauth needs nothing.
+- "That page was already used or had expired": Verify or Sign in was pressed twice, or an old tab was used. Sign in again.

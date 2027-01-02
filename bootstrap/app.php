@@ -12,6 +12,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -38,6 +39,15 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A sign-in page that was already used (Verify or Sign in pressed again, Back, an old tab): start again instead
+        // of a bare "419 Page Expired".
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if ($e->getStatusCode() !== 419 || ! $e->getPrevious() instanceof TokenMismatchException || ! $request->is('login', 'login/*') || $request->expectsJson()) {
+                return null;
+            }
+
+            return redirect()->route('login')->withErrors(['email' => __('That page was already used or had expired. Sign in again.')]);
+        });
         // Platform API errors are RFC 9457 problem+json (SPEC-platform §5).
         $exceptions->render(function (Throwable $e, Request $request) {
             if (! $request->attributes->get('clauth_api') && ! (($request->is('api/v1/*') || $request->is('scim/v2/*')) && ! $request->route())) {
