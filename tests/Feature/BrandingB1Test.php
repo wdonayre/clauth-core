@@ -70,7 +70,8 @@ class BrandingB1Test extends ClauthTestCase
         $this->as($this->orgAdmin)->get("/admin/orgs/{$this->cbg->id}/settings")->assertOk()->assertSee('Right now people see: <b>CakesbyGrace Account</b>', false);
 
         $this->startFlow();
-        $this->get('/login')->assertOk()->assertSee('with your CakesbyGrace Account')->assertSee('Secured by Clauth')->assertDontSee('Powered by');
+        // The shared sign-in page stays Clauth's: nobody has picked an organization yet.
+        $this->get('/login')->assertOk()->assertSee('Powered by')->assertDontSee('CakesbyGrace');
 
         // Lowering what is allowed lowers the choice.
         $this->as($this->owner)->put("/admin/orgs/{$this->cbg->id}", ['name' => 'CakesbyGrace', 'status' => 'active', 'is_platform' => 1, 'branding_allowed' => 'clauth']);
@@ -114,15 +115,20 @@ class BrandingB1Test extends ClauthTestCase
     {
         $this->cbg->update(['branding_allowed' => 'whitelabel', 'branding_mode' => 'whitelabel', 'account_name' => 'CbG Account', 'privacy_url' => 'https://cakesbygrace.ph/privacy']);
 
-        // Main address: falls back to co-branded.
+        // Main address, in an app's sign-in: no organization on any step, whatever it publishes.
+        $maria = $this->makeUser();
+        $maria->forceFill(['two_factor_secret' => TwoFactor::newSecret(), 'two_factor_confirmed_at' => now()])->save();
+        $this->grant($maria, $this->cbg, 'member');
         $this->startFlow();
-        $this->get('/login')->assertOk()->assertSee('CbG Account')->assertSee('Secured by Clauth');
+        $this->get('/login')->assertOk()->assertSee('Xpenses')->assertDontSee('CbG Account')->assertDontSee('CakesbyGrace');
+        $this->post('/login', ['email' => $maria->email, 'password' => self::PASSWORD])->assertRedirect();
+        $this->get('/login/2fa')->assertOk()->assertSee('type the 6-digit code.')->assertDontSee('CbG Account')->assertDontSee('>CakesbyGrace');
 
         // Own sign-in domain: no Clauth anywhere on the page.
         $this->domain();
         $this->startFlow('https://accounts.cakesbygrace.test');
         $html = $this->withSession(['sso.checked' => true])->get('https://accounts.cakesbygrace.test/login')->assertOk()->getContent();
-        $this->assertStringContainsString('CbG Account', $html);
+        $this->assertStringContainsString('with your CbG Account', $html);
         $this->assertStringContainsString('https://cakesbygrace.ph/privacy', $html);
         $this->assertStringNotContainsString('Clauth', $html);
         $this->assertStringContainsString('Report this page', $html);
@@ -137,8 +143,9 @@ class BrandingB1Test extends ClauthTestCase
         $this->get('/brand/cakesbygrace/logo')->assertNotFound();
         $this->cbg->update(['branding_allowed' => 'cobrand', 'branding_mode' => 'cobrand']);
         $this->get('/brand/cakesbygrace/logo')->assertOk()->assertHeader('Content-Type', 'image/png');
-        $this->startFlow();
-        $this->get('/login')->assertSee('/brand/cakesbygrace/logo', false);
+        $d = $this->domain();
+        $this->startFlow('https://'.$d->host);
+        $this->withSession(['sso.checked' => true])->get("https://{$d->host}/login")->assertSee('/brand/cakesbygrace/logo', false);
     }
 
     public function test_invite_email_white_label_and_sender_name(): void

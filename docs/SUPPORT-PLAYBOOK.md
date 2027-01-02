@@ -286,3 +286,20 @@ the code was accepted. Pressing Verify again then gave "419 Page Expired". Signi
   `CLAUTH_PHONE_APP_SCHEMES` (comma-separated, default `xpenses`; keep the ones already there) and run
   `php artisan config:cache`. An app that registered its link as a redirect address in Clauth needs nothing.
 - "That page was already used or had expired": Verify or Sign in was pressed twice, or an old tab was used. Sign in again.
+
+## Whose name the sign-in page shows
+
+**Status:** From v0.38.1 (2027-01-02).
+
+**What it does:** On Clauth's shared address (app.helloclauth.com) the sign-in, 2-step and sign-up pages, and the code
+emails they send, name the app ("Continue to Xpenses") and no organization. One app serves many organizations and the
+person hasn't picked one yet. Before this, they showed the brand of the organization that publishes the app ("with your
+Alab", "code for Alab Apparel").
+
+**Where an organization's brand still shows:** its own sign-in address, emails about it (such as invites), the app's
+sign-in button and the Clauth bar. Set under Organizations › Settings › Branding.
+
+**Common questions:**
+- *My authenticator app still says an organization's name:* the name is saved when 2-step is set up. The code still works;
+  rename the entry in the authenticator app, or set 2-step up again.
+- *Apps by outside organizations still say "Made by …":* on purpose, so people know who runs the app.

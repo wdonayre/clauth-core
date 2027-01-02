@@ -52,7 +52,7 @@
   <section class="card" aria-labelledby="b-h"><h2 id="b-h" class="ch">Branding</h2>
     <form method="post" action="{{ route('admin.orgs.branding', $org->id) }}">@csrf @method('put')
       <div class="card-body" style="display:flex;flex-direction:column;gap:14px">
-        <p class="small muted" style="margin:0">How {{ $org->name }}’s sign-in pages, emails and account pages look to its people. Clauth allows {{ $org->name }} up to <b>{{ \App\Services\Brand::LEVELS[$org->branding_allowed ?? 'clauth'] }}</b>@if($allowed === 0) — ask Clauth to allow branding @endif.</p>
+        <p class="small muted" style="margin:0">How {{ $org->name }}’s own sign-in address, emails and account pages look to its people. Clauth’s shared sign-in page never names an organization. Clauth allows {{ $org->name }} up to <b>{{ \App\Services\Brand::LEVELS[$org->branding_allowed ?? 'clauth'] }}</b>@if($allowed === 0) — ask Clauth to allow branding @endif.</p>
         <fieldset class="f"><legend>Look</legend>
           @foreach(['clauth' => ['Clauth', 'Clauth’s name and logo, as today.'], 'cobrand' => ['Co-branded', 'Your account name, logo and color, with a small “Secured by Clauth”.'], 'whitelabel' => ['White-label', 'No mention of Clauth. Only on your own sign-in domain; elsewhere it shows as co-branded.']] as $k => [$l, $d])
             <label class="cb" @if(\App\Services\Brand::rank($k) > $allowed) style="opacity:.55" @endif><input type="radio" name="branding_mode" value="{{ $k }}" @checked(old('branding_mode', $org->branding_mode ?? 'clauth') === $k) @disabled(\App\Services\Brand::rank($k) > $allowed)><span><b>{{ $l }}</b><span class="hint">{{ $d }}</span></span></label>

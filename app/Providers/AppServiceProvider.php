@@ -75,8 +75,7 @@ class AppServiceProvider extends ServiceProvider
         Route::get('/brand/{org}/logo', [\App\Http\Controllers\BrandController::class, 'logo'])->name('brand.logo');
         \Illuminate\Support\Facades\View::composer(['layouts.auth', 'layouts.portal', 'auth.*', 'mail.*', 'pages.*', 'account.*'], function ($view) {
             if (! array_key_exists('brand', $view->getData())) {
-                $app = $view->getData()['app'] ?? null;
-                $view->with('brand', \App\Services\Brand::current($app instanceof \App\Models\Application ? $app : null));
+                $view->with('brand', \App\Services\Brand::current());
             }
         });
 

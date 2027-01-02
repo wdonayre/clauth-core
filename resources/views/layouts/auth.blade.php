@@ -11,7 +11,7 @@
   $isAuto = ! empty($t['auto']);
   $darkCss = \App\Services\Theme::darkCss($t);
   // Branded accounts (SPEC-branding): an organization's name/logo instead of Clauth's; white-label hides Clauth entirely.
-  $brand ??= \App\Services\Brand::current($flowApp);
+  $brand ??= \App\Services\Brand::current();
   $branded = $brand['level'] !== 'clauth';
   $white = $brand['level'] === 'whitelabel';
   $own = $brand['app'] ?? null; // the address carries its app's own brand: its panel colour and words

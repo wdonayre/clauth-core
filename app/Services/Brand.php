@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Models\AppDomain;
 use App\Models\Application;
-use App\Models\OAuthClient;
 use App\Models\Organization;
 
 /**
@@ -95,35 +94,24 @@ class Brand
 
     /**
      * The brand of this page: an email's organization while one is built; on a custom sign-in domain, the domain's
-     * organization; in an app's sign-in on the main address, the app's publisher (never white-label there).
+     * organization (or app). On the main address it's Clauth's, in an app's sign-in too: one app serves many
+     * organizations and nobody has picked one yet, so naming its publisher there ("with your Alab") misleads people.
      */
-    public static function current(?Application $app = null): array
+    public static function current(): array
     {
         if (self::$mailOrg) {
             return self::of(self::$mailOrg, self::hasOwnDomain(self::$mailOrg));
         }
-        if (! app()->bound('request')) {
+        $domain = app()->bound('request') ? request()->attributes->get('clauth.domain') : null;
+        if (! $domain) {
             return self::clauth();
         }
-        $req = request();
-        $memo = 'clauth.brand.'.($app?->id ?? '-');
-        if ($req->attributes->has($memo)) {
-            return $req->attributes->get($memo);
-        }
-        if ($domain = $req->attributes->get('clauth.domain')) {
-            $req->attributes->set($memo, $b = self::ofDomain($domain));
-
-            return $b;
-        }
-        if (! $app && $req->hasSession()) {
-            $s = $req->session();
-            $app = ($id = $s->get('login.client_id')) ? OAuthClient::with('app')->find($id)?->app
-                : (($key = $s->get('login.app_key')) ? Application::where('key', $key)->first() : null);
+        $memo = 'clauth.brand';
+        if (! request()->attributes->has($memo)) {
+            request()->attributes->set($memo, self::ofDomain($domain));
         }
 
-        $req->attributes->set($memo, $b = self::of($app?->publisher, false));
-
-        return $b;
+        return request()->attributes->get($memo);
     }
 
     /**
