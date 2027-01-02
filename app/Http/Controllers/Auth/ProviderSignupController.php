@@ -6,6 +6,7 @@ use App\Models\Application;
 use App\Models\Connection;
 use App\Models\SocialIdentity;
 use App\Models\User;
+use App\Services\Connections;
 use App\Services\OneTimeCodes;
 use App\Services\SigninPolicies;
 use Illuminate\Http\Request;
@@ -67,6 +68,7 @@ class ProviderSignupController
         $step = $p['verified'] ? 'details' : ($p['sent'] ? 'code' : 'email');
 
         return view('auth.signup-provider', ['theme' => $this->theme($request), 'app' => $app, 'mode' => $mode, 'p' => $p, 'step' => $step,
+            'locked' => Connections::emailMismatch($p['provider'], Connection::where('key', $p['provider'])->first(), $p['provider_email'], ''), // the address has to be the provider's own (Connections::emailMismatch)
             'refused' => $step === 'details' && $mode ? $this->signupRefused($app, $mode === 'app' ? SigninPolicies::rules($app) : null, $mode, $p['email']) : null]);
     }
 
@@ -80,6 +82,9 @@ class ProviderSignupController
             return redirect()->route('signup.provider');
         }
         $email = mb_strtolower(trim($request->validate(['email' => 'required|email|max:190'])['email']));
+        if (Connections::emailMismatch($p['provider'], Connection::where('key', $p['provider'])->first(), $p['provider_email'], $email)) {
+            return back()->withErrors(['email' => "Use the email on your {$p['label']} account: {$p['provider_email']}."]);
+        }
         try {
             $err = OneTimeCodes::send('email', $email, 'provider-signup', $request->ip());
         } catch (\Throwable $e) {

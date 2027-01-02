@@ -7,6 +7,7 @@ use App\Models\SocialIdentity;
 use App\Models\User;
 use App\Services\Audit;
 use App\Services\Claims;
+use App\Services\Connections;
 use App\Services\Domains;
 use Illuminate\Http\Request;
 use Laravel\Socialite\Facades\Socialite;
@@ -119,6 +120,9 @@ class SocialController
             }
             if ($identity && $identity->user_id !== $user->id) {
                 return redirect()->route('account')->withErrors(['social' => 'That Google account is already linked to another Clauth account.']);
+            }
+            if (Connections::emailMismatch($provider, null, $email, $user->email)) {
+                return redirect()->route('account')->withErrors(['social' => "That Google account’s email doesn’t match this account. Choose the Google account for {$user->email}."]);
             }
             $user->socialIdentities()->where('provider', $provider)->where('provider_id', '!=', $id)->delete();
             $user->socialIdentities()->updateOrCreate(['provider' => $provider], ['provider_id' => $id, 'email' => $email ?: null]);

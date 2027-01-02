@@ -131,7 +131,8 @@ trait Concerns
         $w = $request->session()->pull(ProviderSignupController::LINK_AFTER);
         if (! $w || $w['user_id'] !== $user->id || time() - $w['at'] > 1800
             || ! (SocialController::enabled($w['provider']) || \App\Models\Connection::where('key', $w['provider'])->where('status', 'active')->exists())
-            || \App\Models\SocialIdentity::where('provider', $w['provider'])->where('provider_id', $w['id'])->exists()) {
+            || \App\Models\SocialIdentity::where('provider', $w['provider'])->where('provider_id', $w['id'])->exists()
+            || \App\Services\Connections::emailMismatch($w['provider'], \App\Models\Connection::where('key', $w['provider'])->first(), $w['email'], $user->email)) {
             return;
         }
         $user->socialIdentities()->updateOrCreate(['provider' => $w['provider']], ['provider_id' => $w['id'], 'email' => $w['email']]);

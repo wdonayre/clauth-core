@@ -99,7 +99,7 @@ class SocialLoginTest extends ClauthTestCase
         $this->assertSame(['fed', 'otp'], session('auth.amr'));
     }
 
-    public function test_link_from_my_account_with_another_email_then_unlink(): void
+    public function test_link_from_my_account_needs_the_same_email_then_unlink(): void
     {
         $user = $this->makeUser();
         $other = $this->makeUser('jo@cakesbygrace.ph');
@@ -107,9 +107,12 @@ class SocialLoginTest extends ClauthTestCase
 
         $this->actingAs($user)->get(self::MAIN.'/account')->assertSee('Link Google');
         $this->google('g-personal', 'maria.personal@gmail.com');
+        $this->withSession(['social.link' => $user->id])->get(self::MAIN.'/login/google/callback')->assertRedirect(self::MAIN.'/account')->assertSessionHasErrors('social');
+        $this->assertDatabaseMissing('social_identities', ['user_id' => $user->id]);
+        $this->google('g-work', 'Maria@cakesbygrace.ph');
         $this->withSession(['social.link' => $user->id])->get(self::MAIN.'/login/google/callback')->assertRedirect(self::MAIN.'/account');
-        $this->assertDatabaseHas('social_identities', ['user_id' => $user->id, 'provider_id' => 'g-personal', 'email' => 'maria.personal@gmail.com']);
-        $this->get(self::MAIN.'/account')->assertSee('maria.personal@gmail.com')->assertSee('Unlink');
+        $this->assertDatabaseHas('social_identities', ['user_id' => $user->id, 'provider_id' => 'g-work', 'email' => 'maria@cakesbygrace.ph']);
+        $this->get(self::MAIN.'/account')->assertSee('Linked to maria@cakesbygrace.ph')->assertSee('Unlink');
 
         // Someone else's Google account can't be taken over by linking it.
         $this->google('g-taken', 'jo@cakesbygrace.ph');
@@ -120,7 +123,7 @@ class SocialLoginTest extends ClauthTestCase
         $this->assertDatabaseMissing('social_identities', ['user_id' => $user->id]);
         $this->assertDatabaseHas('audit_events', ['event' => 'security.social_unlinked']);
 
-        // The linked personal Gmail signs in to the work account.
+        // A personal Gmail linked before the emails had to match still signs in to the work account.
         SocialIdentity::create(['user_id' => $user->id, 'provider' => 'google', 'provider_id' => 'g-personal']);
         auth()->logout();
         $this->flushSession();

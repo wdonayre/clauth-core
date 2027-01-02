@@ -82,7 +82,11 @@ new confirms their name, agrees to the terms and gets an account.
 **Common questions:**
 - *Why does Facebook ask for a code?* Facebook doesn't say whether an email is confirmed. The code proves it, once.
 - *I already have an account. Will I get a second one?* Not if you use the email it's under: Google or Facebook is linked
-  to it. With another email, sign in first and link from My account.
+  to it. Google's email, and Facebook's when it gives one, must be the same as the Clauth account's (from v0.38.1).
+  Links made before that with another email keep working until they are unlinked.
+- *"That Google account's email doesn't match this account":* pick the Google account with the same email as the Clauth
+  account. If the Clauth email is the wrong one, an admin changes it first.
+- *I unlinked Google and it's linked again:* pressing "Continue with Google" with the same email links it again.
 - *I signed up with Google. How do I get a password?* "Forgot password?" on the sign-in page sets one.
 
 **Common failures + fixes:**

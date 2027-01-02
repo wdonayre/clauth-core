@@ -250,6 +250,23 @@ class Connections
             'last_used_at' => $c->last_used_at?->toIso8601String(), 'created_at' => $c->created_at?->toIso8601String()];
     }
 
+    /**
+     * A Google or Facebook account is only ever linked to the Clauth account with the same email. Google always gives
+     * one; Facebook may not (then there's nothing to compare). Other providers aren't held to this: work accounts and
+     * Apple's private addresses differ on purpose. Links made before this rule keep working.
+     */
+    public static function emailMismatch(string $provider, ?Connection $c, ?string $providerEmail, string $accountEmail): bool
+    {
+        $providerEmail = mb_strtolower(trim((string) $providerEmail));
+        $same = $providerEmail === mb_strtolower(trim($accountEmail));
+
+        return match (true) {
+            ! $c && $provider === 'google' => ! $same,
+            $c?->type === 'meta' => $providerEmail !== '' && ! $same,
+            default => false,
+        };
+    }
+
     /** May a person signed in through $c be linked to $user by email? (SPEC-platform §7, takeover rules) */
     public static function mayLinkByEmail(Connection $c, User $user, bool $emailVerified): bool
     {

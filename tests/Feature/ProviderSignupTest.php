@@ -212,11 +212,41 @@ class ProviderSignupTest extends ClauthTestCase
         $this->makeUser('ana@cakesbygrace.ph', ['status' => 'invited', 'password' => null]);
         foreach (['maria' => 'link_after', 'bo' => 'disabled', 'ana' => 'invited'] as $who => $error) {
             $this->flushSession();
+            $this->fb['email'] = "$who@cakesbygrace.ph";
             $this->facebook();
             $this->prove("$who@cakesbygrace.ph")->assertRedirect(self::MAIN."/login?social_error=$error");
         }
         $this->assertGuest();
         $this->assertSame(0, SocialIdentity::count());
+    }
+
+    public function test_facebooks_email_has_to_be_the_accounts_email(): void
+    {
+        $bo = $this->makeUser('bo@cakesbygrace.ph');
+        $this->facebook();
+        $this->keep($this->get(self::MAIN.'/signup/provider'))->assertSee('It has to match.')->assertDontSee('Use the email it');
+        $this->keep($this->post(self::MAIN.'/signup/provider/email', ['email' => 'bo@cakesbygrace.ph']))->assertSessionHasErrors('email');
+        Mail::assertNotSent(LoginCodeMail::class);
+
+        // My account › Link Facebook is held to the same rule.
+        $link = function () use ($bo) {
+            $this->flushSession();
+            $r = $this->keep($this->actingAs($bo)->get(self::MAIN.'/account/link/c/facebook'));
+            parse_str((string) parse_url((string) $r->headers->get('Location'), PHP_URL_QUERY), $q);
+
+            return $this->keep($this->get(self::MAIN.'/login/c/facebook/callback?'.http_build_query(['state' => $q['state'], 'code' => 'abc'])));
+        };
+        $link()->assertRedirect(self::MAIN.'/account')->assertSessionHasErrors('social');
+        $this->assertSame(0, SocialIdentity::count());
+        $this->fb['email'] = 'Bo@CakesByGrace.ph';
+        $link()->assertSessionHasNoErrors();
+        $this->assertSame($bo->id, SocialIdentity::sole()->user_id);
+
+        // No email at Facebook: nothing to compare, and they are signed in already.
+        SocialIdentity::query()->delete();
+        unset($this->fb['email']);
+        $link()->assertSessionHasNoErrors();
+        $this->assertSame(1, SocialIdentity::count());
     }
 
     public function test_an_admins_facebook_is_linked_after_their_usual_sign_in(): void

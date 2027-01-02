@@ -11,8 +11,8 @@
     </div>
     @include('partials.errors')
     <form class="stack" method="post" action="{{ route('signup.provider.email') }}">@csrf
-      <div class="field"><label for="email">{{ __('Email') }}</label><input class="input" id="email" name="email" type="email" value="{{ old('email', $p['email']) }}" autocomplete="email" maxlength="190" required autofocus>
-        <span class="hint">{{ __('Already have an account? Use the email it’s under.') }}</span></div>
+      <div class="field"><label for="email">{{ __('Email') }}</label><input class="input" id="email" name="email" type="email" value="{{ $locked ? $p['provider_email'] : old('email', $p['email']) }}" autocomplete="email" maxlength="190" required @if($locked) readonly @else autofocus @endif>
+        <span class="hint">{{ $locked ? __('This is the email on your :provider account. It has to match.', ['provider' => $p['label']]) : __('Already have an account? Use the email it’s under.') }}</span></div>
       <button class="btn-auth pri" type="submit">{{ __('Send me a code') }}</button>
     </form>
   @elseif($step === 'code')
@@ -26,7 +26,7 @@
       <div class="field"><label for="code">{{ __('Code') }}</label><input class="input code" id="code" name="code" inputmode="numeric" maxlength="7" placeholder="123456" autocomplete="one-time-code" required autofocus></div>
       <button class="btn-auth pri" type="submit">{{ __('Continue') }}</button>
     </form>
-    <div class="links center"><a href="{{ route('signup.provider', ['change' => 1]) }}">{{ __('Send a new code or use another email') }}</a></div>
+    <div class="links center"><a href="{{ route('signup.provider', ['change' => 1]) }}">{{ $locked ? __('Send a new code') : __('Send a new code or use another email') }}</a></div>
   @elseif($refused || ! $mode)
     <div class="ttl"><h1>{{ __('You can’t sign up here') }}</h1></div>
     <div class="notice bad" role="alert">{{ $refused ?: __('Sign-up is closed. Ask your admin for an invite.') }}</div>

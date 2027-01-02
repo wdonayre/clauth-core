@@ -166,6 +166,9 @@ class ConnectionLoginController
             if ($taken) {
                 return redirect()->route('account')->withErrors(['social' => "That {$c->name} account is already linked to another Clauth account."]);
             }
+            if (Connections::emailMismatch($c->key, $c, $email, $user->email)) {
+                return redirect()->route('account')->withErrors(['social' => "That {$c->name} account’s email doesn’t match this account. Use the {$c->name} account for {$user->email}."]);
+            }
             $user->socialIdentities()->updateOrCreate(['provider' => $c->key], ['provider_id' => $id, 'email' => $email]);
             \App\Services\Audit::log('security.social_linked', 'security', $user, after: ['provider' => $c->key, 'email' => $email], actorType: 'user');
 
