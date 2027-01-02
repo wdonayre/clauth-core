@@ -82,7 +82,7 @@ new confirms their name, agrees to the terms and gets an account.
 **Common questions:**
 - *Why does Facebook ask for a code?* Facebook doesn't say whether an email is confirmed. The code proves it, once.
 - *I already have an account. Will I get a second one?* Not if you use the email it's under: Google or Facebook is linked
-  to it. Google's email, and Facebook's when it gives one, must be the same as the Clauth account's (from v0.38.1).
+  to it. Google's email, and Facebook's when it gives one, must be the same as the Clauth account's (from v0.38.2).
   Links made before that with another email keep working until they are unlinked.
 - *"That Google account's email doesn't match this account":* pick the Google account with the same email as the Clauth
   account. If the Clauth email is the wrong one, an admin changes it first.
@@ -275,7 +275,7 @@ them back to Commy signed in.
 
 ## Signing in from a phone app: stuck on the code page, or "419 Page Expired"
 
-**Status:** Fixed in v0.38.1 (2027-01-02).
+**Status:** Fixed in v0.38.2 (2027-01-02).
 
 **What happened:** after Sign in or Verify, the browser must follow redirects into the app (`xpenses://…`). The page's
 security policy (`form-action`) didn't list that kind of link, so the browser silently stayed on the same page although
@@ -289,7 +289,7 @@ the code was accepted. Pressing Verify again then gave "419 Page Expired". Signi
 
 ## Whose name the sign-in page shows
 
-**Status:** From v0.38.1 (2027-01-02).
+**Status:** From v0.38.2 (2027-01-02).
 
 **What it does:** On Clauth's shared address (app.helloclauth.com) the sign-in, 2-step and sign-up pages, and the code
 emails they send, name the app ("Continue to Xpenses") and no organization. One app serves many organizations and the
