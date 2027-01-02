@@ -19,7 +19,7 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
         // No third-party JS anywhere; fonts from Google Fonts only.
-        $response->headers->set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; form-action 'self' https: http://localhost:* http://127.0.0.1:*".$this->appSchemes($request)."; frame-ancestors ".($framable ? "'self'" : "'none'")."; base-uri 'self'");
+        $response->headers->set('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; form-action 'self' https: http://localhost:* http://127.0.0.1:*".$this->appSchemes($request).'; frame-ancestors '.($framable ? "'self'" : "'none'")."; base-uri 'self'");
 
         return $response;
     }
